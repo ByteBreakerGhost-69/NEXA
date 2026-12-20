@@ -10,6 +10,7 @@ This registry defines the stable baseline diagnostic codes used by the MVP golde
 | Duplicate declaration | `NEXA-DECL-0001` | Name is declared more than once in a scope where duplicate declarations are forbidden. | MVP | Later declaration span plus related first declaration. |
 | Type mismatch | `NEXA-TYPE-0001` | Types are incompatible under the MVP primitive type rules. | MVP | Expression/return/argument span. |
 | Invalid coercion | `NEXA-TYPE-0002` | Implicit conversion would lose precision or change type semantics. | MVP | Conversion expression or assignment span. |
+| Literal out of range | `NEXA-TYPE-0005` | Numeric literal has no finite, in-range value of its type. | MVP | Literal span. |
 | Unsupported feature | `NEXA-FEATURE-0001` | Source construct is recognized but outside the selected release tier. | MVP gate | Feature keyword or construct span. |
 | Resource limit | `NEXA-RESOURCE-0001` | Configured parser/interpreter/solver resource budget is exceeded. | MVP interpreter/parser; later solver | Exhaustion point, or `no_location_reason` if no source span exists. |
 | Integer overflow | `NEXA-ARITH-0001` | Checked `I64` arithmetic result is not representable. | MVP interpreter | Arithmetic expression span. |

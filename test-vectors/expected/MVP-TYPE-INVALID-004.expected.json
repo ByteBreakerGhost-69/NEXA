@@ -1,0 +1,16 @@
+{
+  "vector_id": "MVP-TYPE-INVALID-004",
+  "input": "test-vectors/mvp/types/invalid/mixed_operands.nx",
+  "tier": "MVP",
+  "category": "type_check",
+  "expected_outcome": "REJECT",
+  "expected_diagnostic_code": "NEXA-TYPE-0001",
+  "expected": {
+    "line": 2,
+    "column": 24,
+    "end_line": 2,
+    "end_column": 27,
+    "artifact_emitted": false
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

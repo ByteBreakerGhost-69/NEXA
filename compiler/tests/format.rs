@@ -250,8 +250,8 @@ fn every_parsable_corpus_file_can_be_formatted() {
             }
         }
     }
-    // The eighth rejected file is the duplicate declaration, whose syntax is valid.
-    assert_eq!((formatted, refused), (12, 7));
+    // The duplicate function is in neither group: parsing rejects it, formatting does not.
+    assert_eq!((formatted, refused), (20, 8));
 }
 
 #[test]

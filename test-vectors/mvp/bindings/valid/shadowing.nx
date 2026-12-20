@@ -1,0 +1,6 @@
+module test.shadowing;
+fn main() -> I64 {
+  let a = 1;
+  let b = if a == 1 { let a = 10; a + 1 } else { 0 };
+  a + b
+}

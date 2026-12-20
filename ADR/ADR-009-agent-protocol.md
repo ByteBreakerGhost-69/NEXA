@@ -1,7 +1,7 @@
 # ADR-009 — Agent protocol and transport
 
-- Status: proposed
-- Date: 2026-12-20
+- Status: accepted
+- Date: 2026-12-20 (proposed and accepted by the project owner)
 - Requirement IDs: M0-001, M0-002; informs AGENT-001, PROTO-001, SEC-001
 - Context: M8 offers read-only queries about a project to tools and AI agents. `schemas/agent-request.schema.json` already describes requests.
 - Options:

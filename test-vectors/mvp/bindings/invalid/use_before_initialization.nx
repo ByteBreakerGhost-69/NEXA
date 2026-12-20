@@ -1,0 +1,5 @@
+module test.uninitialized;
+fn main() -> I64 {
+  let a: I64 = a + 1;
+  a
+}

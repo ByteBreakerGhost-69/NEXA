@@ -1,0 +1,16 @@
+{
+  "vector_id": "MVP-BIND-INVALID-001",
+  "input": "test-vectors/mvp/bindings/invalid/reassignment.nx",
+  "tier": "MVP",
+  "category": "syntax",
+  "expected_outcome": "REJECT",
+  "expected_diagnostic_code": "NEXA-PARSE-0001",
+  "expected": {
+    "line": 4,
+    "column": 5,
+    "end_line": 4,
+    "end_column": 6,
+    "artifact_emitted": false
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

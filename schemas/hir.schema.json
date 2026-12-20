@@ -1,0 +1,712 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nexa.invalid/schemas/hir-0.1.schema.json",
+  "title": "NEXA HIR, typed and resolved program",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "level",
+    "module",
+    "functions"
+  ],
+  "properties": {
+    "level": {
+      "const": "HIR"
+    },
+    "module": {
+      "type": "string",
+      "minLength": 1
+    },
+    "functions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/function"
+      }
+    }
+  },
+  "$defs": {
+    "span": {
+      "description": "UTF-8 byte offsets [start, end), PRD 02 section 5.1.",
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "type": {
+      "enum": [
+        "Bool",
+        "I64",
+        "F64",
+        "String",
+        "Unit"
+      ]
+    },
+    "local": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "symbol",
+        "name",
+        "span",
+        "type"
+      ],
+      "properties": {
+        "symbol": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      }
+    },
+    "function": {
+      "description": "The first parameter_count locals are the parameters. Symbols are positions in their lists.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "symbol",
+        "id",
+        "span",
+        "name",
+        "name_span",
+        "parameter_count",
+        "locals",
+        "return_type",
+        "body"
+      ],
+      "properties": {
+        "symbol": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name_span": {
+          "$ref": "#/$defs/span"
+        },
+        "parameter_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "locals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/local"
+          }
+        },
+        "return_type": {
+          "$ref": "#/$defs/type"
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        }
+      }
+    },
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "span",
+        "statements",
+        "tail"
+      ],
+      "properties": {
+        "kind": {
+          "const": "Block"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "statements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/statement"
+          }
+        },
+        "tail": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/expression"
+            }
+          ]
+        }
+      }
+    },
+    "statement": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "local",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Let"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "local": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "value": {
+              "$ref": "#/$defs/expression"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Return"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/expression"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "local",
+            "start",
+            "end",
+            "body"
+          ],
+          "properties": {
+            "kind": {
+              "const": "For"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "local": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "start": {
+              "$ref": "#/$defs/expression"
+            },
+            "end": {
+              "$ref": "#/$defs/expression"
+            },
+            "body": {
+              "$ref": "#/$defs/block"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "const": "ExpressionStatement"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "value": {
+              "$ref": "#/$defs/expression"
+            }
+          }
+        }
+      ]
+    },
+    "expression": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Bool"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "const": "Bool"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "const": "I64"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "const": "I64"
+            },
+            "value": {
+              "description": "Decimal text, exact.",
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "const": "F64"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "const": "F64"
+            },
+            "value": {
+              "description": "Shortest decimal text that gives the same F64.",
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+)?(e-?[0-9]+)?$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "const": "String"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "const": "String"
+            },
+            "value": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "local"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Local"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "$ref": "#/$defs/type"
+            },
+            "local": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "function",
+            "operands"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Call"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "$ref": "#/$defs/type"
+            },
+            "function": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "operands": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expression"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "operands"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Negate"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "enum": [
+                "I64",
+                "F64"
+              ]
+            },
+            "operands": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expression"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "operands"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Not"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "const": "Bool"
+            },
+            "operands": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expression"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "operands"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "Add",
+                "Subtract",
+                "Multiply",
+                "Divide"
+              ]
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "enum": [
+                "I64",
+                "F64"
+              ]
+            },
+            "operands": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expression"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "operands"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Remainder"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "const": "I64"
+            },
+            "operands": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expression"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "operands"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "Equal",
+                "NotEqual",
+                "Less",
+                "LessOrEqual",
+                "Greater",
+                "GreaterOrEqual",
+                "And",
+                "Or"
+              ]
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "const": "Bool"
+            },
+            "operands": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expression"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "condition",
+            "then",
+            "else"
+          ],
+          "properties": {
+            "kind": {
+              "const": "If"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "$ref": "#/$defs/type"
+            },
+            "condition": {
+              "$ref": "#/$defs/expression"
+            },
+            "then": {
+              "$ref": "#/$defs/block"
+            },
+            "else": {
+              "$ref": "#/$defs/block"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

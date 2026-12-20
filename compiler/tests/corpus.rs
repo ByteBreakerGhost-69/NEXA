@@ -1,9 +1,9 @@
-//! Compares the parser with the MVP oracles in `test-vectors/` and the diagnostic registry.
+//! Compares the front end with the MVP oracles in `test-vectors/` and the diagnostic registry.
 
 use std::path::{Path, PathBuf};
 
 use nexa::ast::{Expr, ExprKind, Item, Module};
-use nexa::{Code, Diagnostic, Limits, Location, Options, line_column, parse};
+use nexa::{Code, Diagnostic, Limits, Location, Options, check, line_column, parse};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -80,36 +80,35 @@ fn assert_matches_oracle(id: &str, oracle: &str, source: &[u8], d: &Diagnostic) 
 }
 
 #[test]
-fn parser_matches_every_mvp_source_vector() {
-    let (mut parsed, mut rejected, mut left_to_m2) = (0, 0, 0);
+fn front_end_matches_every_mvp_source_vector() {
+    let (mut checked, mut rejected, mut left_to_run) = (0, 0, 0);
     for (id, oracle, source) in &vectors() {
-        let result = parse(source, &Options::default());
-        let code = field(oracle, "expected_diagnostic_code").unwrap();
-        let in_scope = Code::ALL.iter().any(|c| c.as_str() == code);
-        match result {
-            Err(d) => {
-                assert!(in_scope, "{id}: {d:?}");
+        let options = Options::default();
+        let result = parse(source, &options).and_then(|module| {
+            if let Some(expected) = field(oracle, "ast_summary") {
+                assert_eq!(summary(&module), expected, "{id}");
+            }
+            check(&module)
+        });
+        match (result, field(oracle, "expected_outcome").unwrap()) {
+            (Err(d), "REJECT") => {
                 assert_matches_oracle(id, oracle, source, &d);
                 rejected += 1;
             }
-            Ok(module) => {
-                assert!(!in_scope, "{id} was parsed");
-                if let Some(expected) = field(oracle, "ast_summary") {
-                    assert_eq!(summary(&module), expected, "{id}");
-                }
-                if code == "null" {
-                    parsed += 1;
-                } else {
-                    // Name, type, and run-time errors: the source itself is well formed.
-                    left_to_m2 += 1;
-                }
-            }
+            (Ok(_), "ACCEPT") => checked += 1,
+            // Well typed; the error appears only when the program runs.
+            (Ok(_), "RUNTIME_ERROR") => left_to_run += 1,
+            (result, outcome) => panic!("{id}: expected {outcome}, got {result:?}"),
         }
     }
     println!(
-        "parsed {parsed}, rejected {rejected}, well formed with a later-stage error {left_to_m2}"
+        "checked {checked}, rejected {rejected}, well typed with a run-time error {left_to_run}"
     );
-    assert_eq!((parsed, rejected, left_to_m2), (7, 8, 5), "corpus changed");
+    assert_eq!(
+        (checked, rejected, left_to_run),
+        (9, 18, 2),
+        "corpus changed"
+    );
 }
 
 /// `MVP-RESOURCE-001` asks the harness to inject more nesting than the limit allows.

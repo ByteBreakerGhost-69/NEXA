@@ -1,0 +1,6 @@
+module test.reassignment;
+fn main() -> I64 {
+  let a = 1;
+  a = 2;
+  a
+}

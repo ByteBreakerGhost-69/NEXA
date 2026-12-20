@@ -4,9 +4,10 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use nexa::{GRAMMAR_VERSION, Options, PARSER_VERSION, ast, diagnostic, format, parse};
+use nexa::{GRAMMAR_VERSION, Options, PARSER_VERSION, ast, check, diagnostic, format, hir, parse};
 
 const USAGE: &str = "usage: nexa parse FILE   print the syntax tree or a diagnostic as JSON
+       nexa check FILE   print the typed program (HIR) or a diagnostic as JSON
        nexa fmt FILE     print the formatted source; the file is not changed";
 
 /// Exit codes: 0 success, 1 source diagnostic, 2 usage or I/O error.
@@ -17,7 +18,7 @@ fn main() -> ExitCode {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
-    if command != "parse" && command != "fmt" {
+    if command != "parse" && command != "check" && command != "fmt" {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     }
@@ -42,8 +43,12 @@ fn main() -> ExitCode {
             }
         };
     }
-    let (status, body, code) = match parse(&source, &options) {
-        Ok(module) => ("parsed", format!("\"ast\":{}", module.to_json()), 0),
+    let result = parse(&source, &options).and_then(|module| match command == "check" {
+        true => check(&module).map(|program| ("checked", "hir", program.to_json())),
+        false => Ok(("parsed", "ast", module.to_json())),
+    });
+    let (status, body, code) = match result {
+        Ok((status, name, json)) => (status, format!("\"{name}\":{json}"), 0),
         Err(d) => (
             "rejected",
             format!("\"diagnostics\":[{}]", d.to_json(&file)),
@@ -51,9 +56,10 @@ fn main() -> ExitCode {
         ),
     };
     let schemas = format!(
-        "{{\"ast\":\"{}\",\"diagnostic\":\"{}\"}}",
+        "{{\"ast\":\"{}\",\"diagnostic\":\"{}\",\"hir\":\"{}\"}}",
         ast::SCHEMA_VERSION,
-        diagnostic::SCHEMA_VERSION
+        diagnostic::SCHEMA_VERSION,
+        hir::SCHEMA_VERSION
     );
     println!(
         "{{\"grammar_version\":\"{GRAMMAR_VERSION}\",\"parser_version\":\"{PARSER_VERSION}\",\"schema_versions\":{schemas},\"status\":\"{status}\",{body}}}"

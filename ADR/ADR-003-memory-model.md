@@ -1,7 +1,7 @@
 # ADR-003 — Memory and ownership model
 
-- Status: proposed
-- Date: 2026-12-20
+- Status: accepted
+- Date: 2026-12-20 (proposed and accepted by the project owner)
 - Requirement IDs: M0-001, M0-002; informs SEC-MEM-001, SEC-MEM-002, SEM-009
 - Context: PRD 03 section 5 asks M0 to compare ownership/borrowing with regions. The MVP has no arrays, references, mutation, or resources, so its values need no memory management beyond the interpreter's own. The first need comes with arrays in M3.
 - Options:

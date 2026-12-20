@@ -1,0 +1,6 @@
+module test.repeated_let;
+fn main() -> I64 {
+  let a = 1;
+  let a = 2;
+  a
+}

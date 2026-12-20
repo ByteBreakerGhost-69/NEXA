@@ -31,7 +31,10 @@ Every input under `test-vectors/` (excluding `expected/` and the registry itself
 ### MVP negative cases
 MVP negatives must use only MVP syntax and types. Expected failure must be for the intended semantic reason, not because a preview type name is unknown:
 - implicit lossy numeric conversion (`F64` returned where `I64` is declared);
-- unknown identifier;
+- unknown identifier, including use before initialization;
+- repeated name in one block, and assignment to an existing name;
+- numeric literal out of range;
+- unresolved import;
 - duplicate function declaration;
 - primitive type mismatch;
 - malformed syntax;
@@ -54,6 +57,7 @@ Unit and currency mismatch vectors are Preview 1/Preview 2 only. They are not MV
 | Duplicate declaration | `NEXA-DECL-0001` | Duplicate function/module-level declaration. |
 | Type mismatch | `NEXA-TYPE-0001` | Incompatible primitive types. |
 | Invalid coercion | `NEXA-TYPE-0002` | Implicit lossy numeric conversion. |
+| Literal out of range | `NEXA-TYPE-0005` | Numeric literal has no finite, in-range value. |
 | Unsupported feature | `NEXA-FEATURE-0001` | Recognized feature outside selected tier. |
 | Resource limit | `NEXA-RESOURCE-0001` | Parser/interpreter configured budget exceeded. |
 | Integer overflow | `NEXA-ARITH-0001` | `I64` result is not representable. |

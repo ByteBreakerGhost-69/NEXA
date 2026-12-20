@@ -1,7 +1,7 @@
 # ADR-010 — First GPU backend
 
-- Status: proposed
-- Date: 2026-12-20
+- Status: accepted
+- Date: 2026-12-20 (proposed and accepted by the project owner)
 - Requirement IDs: M0-001, M0-002, G-008; informs GPU-001, RT-003
 - Context: PRD 35 asks M0 only to survey GPU approaches. G-008 requires CPU behavior to be settled first, and M12 is the first GPU milestone.
 - Options: CUDA for NVIDIA; HIP for AMD; SYCL; LLVM's GPU targets, directly or through MLIR; calling existing GPU libraries without compiling kernels.

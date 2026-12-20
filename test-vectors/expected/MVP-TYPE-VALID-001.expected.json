@@ -1,0 +1,13 @@
+{
+  "vector_id": "MVP-TYPE-VALID-001",
+  "input": "test-vectors/mvp/types/valid/minimum_literal.nx",
+  "tier": "MVP",
+  "category": "execution",
+  "expected_outcome": "ACCEPT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "program_result": -9223372036854775808,
+    "artifact_emitted": true
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

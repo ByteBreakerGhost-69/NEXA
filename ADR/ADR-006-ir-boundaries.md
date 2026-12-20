@@ -1,7 +1,7 @@
 # ADR-006 — HIR, MIR, and backend IR boundaries
 
-- Status: proposed
-- Date: 2026-12-20
+- Status: accepted
+- Date: 2026-12-20 (proposed and accepted by the project owner)
 - Requirement IDs: IR-002, M0-001, M0-002; informs IR-001, IR-003, BACK-002
 - Context: PRD 07 names three layers. M2 needs to know which of them exists first and what the interpreter runs.
 - Options:

@@ -1,7 +1,7 @@
 # ADR-007 — Proof strategy and trusted checker
 
-- Status: proposed
-- Date: 2026-12-20
+- Status: accepted
+- Date: 2026-12-20 (proposed and accepted by the project owner)
 - Requirement IDs: M0-001, M0-002; informs VER-004, VER-005, VER-006, PROOF-001, PROOF-002
 - Context: M5 must report `PROVED` only when a small trusted checker accepts a proof artifact. A solver's answer alone is not enough.
 - Options:

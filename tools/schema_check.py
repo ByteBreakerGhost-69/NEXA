@@ -118,7 +118,7 @@ SUFFIX_TO_SCHEMA = {
 
 
 def main():
-    names = [*SUFFIX_TO_SCHEMA.values(), "ast"]
+    names = [*SUFFIX_TO_SCHEMA.values(), "ast", "hir"]
     schemas = {name: load(f"schemas/{name}.schema.json") for name in names}
     failures = checked = 0
 
@@ -143,21 +143,22 @@ def main():
     print(f"{checked} schema fixtures checked")
 
     if len(sys.argv) > 1:
-        trees = diagnostics = 0
+        counts = {"ast": 0, "hir": 0, "diagnostics": 0}
         for path in sorted(vectors.glob("mvp/**/*.nx")):
-            command = [Path(sys.argv[1]).resolve(), "parse", path.as_posix()]
-            output = json.loads(subprocess.run(command, capture_output=True).stdout)
-            for name, version in output["schema_versions"].items():
-                expected = f"https://nexa.invalid/schemas/{name}-{version}.schema.json"
-                assert schemas[name]["$id"] == expected, f"{name} schema version {version}"
-            if output["status"] == "parsed":
-                check(path, output["ast"], "ast", True)
-                trees += 1
-            for diagnostic in output.get("diagnostics", []):
-                check(path, diagnostic, "diagnostic", True)
-                diagnostics += 1
-        assert trees and diagnostics, "the compiler produced no output to check"
-        print(f"{trees} syntax trees and {diagnostics} compiler diagnostics checked")
+            for command, result in (("parse", "ast"), ("check", "hir")):
+                arguments = [Path(sys.argv[1]).resolve(), command, path.as_posix()]
+                output = json.loads(subprocess.run(arguments, capture_output=True).stdout)
+                for name, version in output["schema_versions"].items():
+                    expected = f"https://nexa.invalid/schemas/{name}-{version}.schema.json"
+                    assert schemas[name]["$id"] == expected, f"{name} schema version {version}"
+                if result in output:
+                    check(path, output[result], result, True)
+                    counts[result] += 1
+                for diagnostic in output.get("diagnostics", []):
+                    check(path, diagnostic, "diagnostic", True)
+                    counts["diagnostics"] += 1
+        assert all(counts.values()), "the compiler produced no output to check"
+        print("compiler output checked:", ", ".join(f"{n} {k}" for k, n in counts.items()))
     print("FAILED" if failures else "OK")
     return bool(failures)
 

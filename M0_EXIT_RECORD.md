@@ -1,6 +1,6 @@
 # M0 Exit Record — Feasibility Gate
 
-**Date:** 2026-12-20. **Status:** ready; exits when the project owner accepts the eight proposed ADRs.
+**Date:** 2026-12-20. **Status:** exited. The project owner accepted the last eight ADRs on 2026-12-20.
 
 ## Tasks
 | Task | Result |
@@ -8,9 +8,9 @@
 | M0.1, parser spike | Accepted. `spikes/m0.1-parser/`, ADR-002. |
 | Compiler language | Accepted. `spikes/adr-001-rust/`, ADR-001. |
 | M0.2, backend comparison | Accepted. `spikes/m0.2-backend/`, ADR-005. |
-| M0.3, remaining decisions | ADR-003, 004, 006, 007, 009, 010, 013, and 014 are proposed. |
+| M0.3, remaining decisions | Accepted. ADR-003, 004, 006, 007, 009, 010, 013, and 014. |
 
-## What acceptance would settle
+## What acceptance settles
 | ADR | Effect |
 |---|---|
 | 004, numeric semantics | Final for M2. `NEXA-TYPE-0005` joins the diagnostic registry. |
@@ -18,12 +18,12 @@
 | 014, type and scope rules | Final for M2. |
 | 003, 007, 009, 010, 013 | Delay only. No technology is chosen; each names a due date. |
 
-PRDs 02, 03, and 04 and the diagnostic registry take over the rules of ADR-004 and ADR-014 once they are accepted.
+PRDs 02, 03, and 04 and the diagnostic registry now contain the rules of ADR-004 and ADR-014.
 
 ## Exit criteria
 | Criterion (PRD 21 section 1.1) | Result |
 |---|---|
-| M0.1 to M0.3 complete | Met once the ADRs are accepted |
+| M0.1 to M0.3 complete | Met |
 | Every `M0_GATE` MUST requirement | 23 of 23 have evidence in `IMPLEMENTATION_STATUS.md`. For 9 it comes from an automated check, for BACK-001 from a spike, and for 13 from document review. |
 | Initial grammar decision | ADR-002, PRD 02 |
 | Risk register | PRD 23; 10 risks with owner and residual rating |

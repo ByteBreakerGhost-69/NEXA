@@ -1,0 +1,3 @@
+module test.import;
+use other.library as library;
+fn main() -> I64 { 1 }

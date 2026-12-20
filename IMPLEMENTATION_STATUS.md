@@ -2,7 +2,8 @@
 
 Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not listed are `NOT_STARTED`. For requirements about documents, `ASSUMED` means reviewed but not covered by an automated check.
 
-**M1:** exited on 2026-12-20; see `M1_EXIT_RECORD.md`. **M0:** M0.1 to M0.3 done; see `M0_EXIT_RECORD.md`, which awaits the project owner's acceptance. **Next:** M2, primitive type checker and interpreter.
+**M1:** exited on 2026-12-20; see `M1_EXIT_RECORD.md`. **M0:** exited on 2026-12-20; see `M0_EXIT_RECORD.md`.
+**Active milestone:** M2. **Done:** slice 1, type checker and HIR. **Next:** slice 2, interpreter; then slice 3, network-blocked CI and exit review.
 
 | Requirement ID | Implementation status | Verification/evidence status | Source files | Test/evidence references | Command execution | Last checked | Notes/limitations |
 |---|---|---|---|---|---|---|---|
@@ -41,6 +42,10 @@ Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not list
 | ARCH-001 | IMPLEMENTED | TESTED | PRD 24 | `tools/governance_check.py` | RUN | 2026-12-20 | — |
 | FR-C-001 | IMPLEMENTED | TESTED | `schemas/`, `compiler/src/main.rs` | `tools/schema_check.py`, `tools/governance_check.py` | RUN | 2026-12-20 | Compiler output names its schema versions. |
 | FR-C-002 | IMPLEMENTED | TESTED | PRD 05, this file | `tools/governance_check.py` | RUN | 2026-12-20 | — |
+| TYPE-001 | IMPLEMENTED | TESTED | `compiler/src/check.rs` | `check.rs`, `corpus.rs` | RUN | 2026-12-20 | — |
+| TYPE-002 | IMPLEMENTED | TESTED | `compiler/src/check.rs` | `check.rs`, `corpus.rs` | RUN | 2026-12-20 | There are no implicit conversions at all. |
+| SEM-009 | IMPLEMENTED | TESTED | `compiler/src/check.rs` | `MVP-BIND-*` vectors, `check.rs` | RUN | 2026-12-20 | Reassignment is a syntax error in grammar v0.1. |
+| IR-001 | IMPLEMENTED | TESTED | `compiler/src/hir.rs` | `tools/schema_check.py` | RUN | 2026-12-20 | Schemas `ast` and `hir`, version 0.1. |
 
 ## Commands
 From `compiler/`: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`.

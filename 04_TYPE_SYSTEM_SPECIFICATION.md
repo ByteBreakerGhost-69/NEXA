@@ -35,7 +35,27 @@ Dependent types, arbitrary type-level computation, general theorem-prover integr
 These IDs are references to PRD 36; PRD 36 is the sole normative source. Legacy local IDs are mapped in `ID_MIGRATION_MAP_v4.1.md`.
 
 ## 4. Coercion rules
-No implicit conversion may lose precision, change unit/currency/frequency, erase missingness, change ownership, or alter device layout. The exact lossless widening lattice is frozen by ADR before implementation. Unknown coercions are rejected rather than guessed.
+No implicit conversion may lose precision, change unit/currency/frequency, erase missingness, change ownership, or alter device layout. Unknown coercions are rejected rather than guessed.
+
+### 4.1 MVP rules (normative; ADR-004 and ADR-014)
+Conversions and literals:
+- There are no implicit conversions, not even from `I64` to `F64`. `F64` where `I64` is required is `NEXA-TYPE-0002`; every other mismatch is `NEXA-TYPE-0001`. A type is *required* by a `let` annotation, parameter, return type, or loop bound.
+- An `I64` literal is at most 9223372036854775807. The literal 9223372036854775808 is also allowed directly after unary `-`, without parentheses. An `F64` literal must round to a finite value. A violation is `NEXA-TYPE-0005` at the literal.
+
+Names:
+- A name may be declared once per block; a repeat is `NEXA-DECL-0001`. An inner block may reuse a name and hides the outer one. Parameters belong to the block of the function body.
+- A `let` name is visible after its statement, and a `for` variable only in the loop body. Functions are visible in the whole module. Calls look only at functions and other uses only at variables; an unknown name is `NEXA-NAME-0001`.
+- Programs have one module. A `use` is `NEXA-NAME-0001` at its path.
+
+Operators and statements:
+- `==` and `!=` take two values of one type: `Bool`, `I64`, `F64`, or `String`. Strings are equal when their Unicode scalar sequences are equal.
+- `<`, `<=`, `>`, `>=`, `+`, `-`, `*`, and `/` take two `I64` or two `F64` values; `%` takes two `I64` values. `and`, `or`, and `not` take `Bool`.
+- An operand error is `NEXA-TYPE-0001` at the first operand, from left to right, that does not fit. A wrong number of arguments is `NEXA-TYPE-0001` at the whole call.
+- Both blocks of an `if` have the same type; otherwise `NEXA-TYPE-0001` at the result of the `else` block. The result of a block is its tail expression, or its closing brace when it has none.
+- `return` without a value is allowed only in a function that returns `Unit`; otherwise `NEXA-TYPE-0001` at the whole statement.
+- The value of an expression statement is discarded. A `for` body has type `Unit`.
+
+Checking reports one error: a duplicate function first, then an unknown import, then the first error in the function bodies in source order.
 
 ## 5. Unit and currency distinction
 Physical/economic dimensions such as time may be composed under the bounded unit algebra. Currency is a domain identity with code and valuation context, not a physical dimension. USD and IDR are distinct currency types. Conversion requires an explicit dated exchange-rate observation with source and direction. A currency mismatch diagnostic must say **incompatible currencies**, not incompatible dimensions.

@@ -1,5 +1,7 @@
 //! Structured diagnostics, serialized as `schemas/diagnostic.schema.json` describes.
 
+use std::borrow::Cow;
+
 use crate::json;
 
 /// Version of `schemas/diagnostic.schema.json` that [`Diagnostic::to_json`] follows.
@@ -18,15 +20,23 @@ pub enum Code {
     InvalidToken,
     Parse,
     DuplicateDeclaration,
+    UnknownName,
+    TypeMismatch,
+    LossyConversion,
+    LiteralOutOfRange,
     UnsupportedFeature,
     ResourceLimit,
 }
 
 impl Code {
-    pub const ALL: [Code; 5] = [
+    pub const ALL: [Code; 9] = [
         Code::InvalidToken,
         Code::Parse,
         Code::DuplicateDeclaration,
+        Code::UnknownName,
+        Code::TypeMismatch,
+        Code::LossyConversion,
+        Code::LiteralOutOfRange,
         Code::UnsupportedFeature,
         Code::ResourceLimit,
     ];
@@ -36,6 +46,10 @@ impl Code {
             Code::InvalidToken => "NEXA-LEX-0001",
             Code::Parse => "NEXA-PARSE-0001",
             Code::DuplicateDeclaration => "NEXA-DECL-0001",
+            Code::UnknownName => "NEXA-NAME-0001",
+            Code::TypeMismatch => "NEXA-TYPE-0001",
+            Code::LossyConversion => "NEXA-TYPE-0002",
+            Code::LiteralOutOfRange => "NEXA-TYPE-0005",
             Code::UnsupportedFeature => "NEXA-FEATURE-0001",
             Code::ResourceLimit => "NEXA-RESOURCE-0001",
         }
@@ -48,6 +62,7 @@ pub enum Stage {
     Lex,
     Parse,
     NameResolution,
+    TypeCheck,
 }
 
 impl Stage {
@@ -57,6 +72,7 @@ impl Stage {
             Stage::Lex => "lex",
             Stage::Parse => "parse",
             Stage::NameResolution => "name_resolution",
+            Stage::TypeCheck => "type_check",
         }
     }
 }
@@ -144,5 +160,13 @@ impl Diagnostic {
         }
         out.push('}');
         out
+    }
+}
+
+/// Keeps messages bounded when source contains very long tokens.
+pub(crate) fn shorten(text: &str) -> Cow<'_, str> {
+    match text.char_indices().nth(40) {
+        Some((end, _)) => Cow::Owned(format!("{}...", &text[..end])),
+        None => Cow::Borrowed(text),
     }
 }

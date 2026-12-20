@@ -24,7 +24,11 @@ These IDs are references to PRD 36; PRD 36 is the sole normative source. Legacy 
 - Expression and function argument evaluation is left-to-right.
 - Integer arithmetic uses the specified checked-overflow policy; overflow returns a typed arithmetic error (`NEXA-ARITH-0001`) rather than wrapping silently. The error span is the whole arithmetic expression.
 - `F64` follows the numeric behavior defined for the MVP subset in PRD 13. Integer and floating-point division-by-zero are distinct cases: `I64` `/` or `%` by zero returns `NEXA-ARITH-0002`; `F64` division by zero follows IEEE 754 default results (infinity or NaN) and is not an error.
-- Open for ADR-004 before M2 exit: rounding direction of `I64` `/` and sign of `%`, whether `%` applies to `F64`, and how the minimum `I64` value is written as a literal.
+- `I64` `/` rounds toward zero, and `%` takes the sign of the dividend, so `(a / b) * b + a % b == a`. The minimum value divided by -1 is `NEXA-ARITH-0001`; its remainder is 0.
+- `F64` is IEEE 754 binary64, rounding to nearest with ties to even. Overflow, invalid operations, NaN comparisons, and signed zeros follow IEEE 754 and are not errors. `%` does not apply to `F64`.
+- `strict` is the only numeric mode: operations are not reordered, fused, or approximated.
+- `and` and `or` skip the right side when the left decides the result. The first run-time error ends the program.
+- These rules were accepted in ADR-004 and ADR-014.
 - `let` bindings are immutable and must be initialized at declaration. `var` is not in MVP.
 - Function bodies return the tail expression; explicit `return` is allowed with a type-consistent value.
 - `Result`/`Option`, user-defined records/enums, and mutable bindings are outside MVP unless a later release manifest explicitly includes them.

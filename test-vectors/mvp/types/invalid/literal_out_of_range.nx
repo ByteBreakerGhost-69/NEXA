@@ -1,0 +1,2 @@
+module test.literal;
+fn main() -> I64 { 9223372036854775808 }

@@ -1,7 +1,7 @@
 # ADR-013 — Linear-algebra library
 
-- Status: proposed
-- Date: 2026-12-20
+- Status: accepted
+- Date: 2026-12-20 (proposed and accepted by the project owner)
 - Requirement IDs: M0-001, M0-002, G-006; informs NUM-004, ECON-001
 - Context: OLS and later estimators need matrix factorizations. PRD 38 prefers using established libraries over writing kernels.
 - Options:

@@ -1,9 +1,10 @@
 # NEXA compiler
 
-Front end for grammar v0.1 (PRD 02). It parses and formats modules. There is no type checker or interpreter yet; see `../IMPLEMENTATION_STATUS.md`.
+Front end for grammar v0.1 (PRD 02). It parses, type-checks, and formats modules. There is no interpreter yet; see `../IMPLEMENTATION_STATUS.md`.
 
 ```
 cargo run -- parse ../examples/mvp/arithmetic.nx   # syntax tree or diagnostic, as JSON
+cargo run -- check ../examples/mvp/arithmetic.nx   # typed program (HIR) or diagnostic, as JSON
 cargo run -- fmt ../examples/mvp/arithmetic.nx     # formatted source; the file is not changed
 cargo test
 ```

@@ -1,7 +1,7 @@
 # ADR-004 — Numeric semantics of the MVP
 
-- Status: proposed
-- Date: 2026-12-20
+- Status: accepted
+- Date: 2026-12-20 (proposed and accepted by the project owner)
 - Requirement IDs: SEM-002, NUM-001, TYPE-002, M0-002; informs NUM-002, BACK-002
 - Context: PRD 03 left several rules open, and M2 cannot be completed without them. PRD 13 asks for the default numeric mode to be fixed first.
 - Options:

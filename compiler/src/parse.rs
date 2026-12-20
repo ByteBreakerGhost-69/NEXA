@@ -10,7 +10,7 @@ use crate::ast::{
     Block, Expr, ExprKind, Function, Import, Item, Module, Name, Node, Parameter, Statement,
     StatementKind, Type, TypeName,
 };
-use crate::diagnostic::{Code, Diagnostic, ExceededLimit, Location, Span, Stage};
+use crate::diagnostic::{Code, Diagnostic, ExceededLimit, Location, Span, Stage, shorten};
 use crate::lex::{Kind, Lexer, Token};
 use crate::{GRAMMAR_VERSION, Limits, Options};
 
@@ -83,14 +83,6 @@ fn reject_duplicate_functions(module: &Module) -> Result<()> {
         }
     }
     Ok(())
-}
-
-/// Keeps messages bounded when source contains very long tokens.
-fn shorten(text: &str) -> Cow<'_, str> {
-    match text.char_indices().nth(40) {
-        Some((end, _)) => Cow::Owned(format!("{}...", &text[..end])),
-        None => Cow::Borrowed(text),
-    }
 }
 
 struct Parser<'a> {

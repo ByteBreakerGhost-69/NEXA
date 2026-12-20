@@ -1,7 +1,7 @@
 # ADR-014 — Type and scope rules of the MVP
 
-- Status: proposed
-- Date: 2026-12-20
+- Status: accepted
+- Date: 2026-12-20 (proposed and accepted by the project owner)
 - Requirement IDs: TYPE-001, SEM-001, SEM-009, M0-002
 - Context: the Rust prototype for ADR-001 found rules that PRDs 02 to 04 leave open. M2 needs one answer to each. Numeric rules are in ADR-004.
 - Options: for each rule, the strict choice below or a more permissive one, such as allowing redeclaration in one block or comparing values of any type.

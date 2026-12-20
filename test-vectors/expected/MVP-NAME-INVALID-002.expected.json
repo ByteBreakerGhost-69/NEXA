@@ -1,0 +1,16 @@
+{
+  "vector_id": "MVP-NAME-INVALID-002",
+  "input": "test-vectors/mvp/names/invalid/unresolved_import.nx",
+  "tier": "MVP",
+  "category": "name_resolution",
+  "expected_outcome": "REJECT",
+  "expected_diagnostic_code": "NEXA-NAME-0001",
+  "expected": {
+    "line": 2,
+    "column": 5,
+    "end_line": 2,
+    "end_column": 18,
+    "artifact_emitted": false
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

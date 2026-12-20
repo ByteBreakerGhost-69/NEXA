@@ -1,0 +1,2 @@
+module test.mixed;
+fn main() -> I64 { 1 + 2.0 }

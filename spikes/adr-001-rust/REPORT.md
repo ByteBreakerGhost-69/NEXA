@@ -53,5 +53,7 @@ Three deliberate defects were introduced one at a time: wrong operator precedenc
 - M0-001, host-language decision only: implementation `IN_PROGRESS`, evidence `TESTED` by the suite above.
 - M1 and M2 requirements: `NOT_STARTED`. This prototype satisfies none of them.
 
+**Later changes:** the corpus has grown since this run, and ADR-014 decided two rules differently, so `cargo test` here no longer matches the current corpus. The results above hold for commit `e4c2499`.
+
 ## Review decision
 ADR-001 was accepted by the project owner on 2026-12-20. Finding 1 is settled by allowing the two crates. Finding 2 should be settled in M1, and finding 3 before M2 starts.

@@ -16,8 +16,7 @@ File names and headings keep the v4.1 label. PRD 36, requirement IDs, scopes, an
 Grammar v0.1 has no released implementation, so no source migration is needed. Reserved words are now unavailable as identifiers.
 
 ## Open decisions
-- Type rules left open by PRDs 02–04 are listed in `spikes/adr-001-rust/REPORT.md`.
-- ADR-004: I64 division rounding, `%` sign, `%` on F64, and the minimum I64 literal.
+See the due dates in `ADR/README.md`.
 
 ## Added by the M0.1 spike
 - `spikes/m0.1-parser/`, `ADR/ADR-002-parser-technology.md`, and fixtures `MVP-SYN-VALID-002` and `MVP-SYN-INVALID-002`.
@@ -46,11 +45,16 @@ Grammar v0.1 has no released implementation, so no source migration is needed. R
 - `spikes/m0.2-backend/`, comparing Cranelift and LLVM, and the proposed `ADR/ADR-005-code-generation-backend.md`.
 
 ## Added in M0.3
-- Proposed ADR-003, 004, 006, 007, 009, 010, 013, and 014. ADR-005 was accepted.
+- ADR-003, 004, 005, 006, 007, 009, 010, 013, and 014 were accepted.
 - PRD 24 section 4: trust level, owner, and failure behavior for every component.
 - PRDs 33 and 40: the same MVP feature list, including `use` syntax, comments, and `main`.
 - `tools/governance_check.py`; compiler output names its schema versions.
 - `M0_EXIT_RECORD.md`.
 
+## Added in M2 slice 1
+- PRDs 03 and 04 contain the rules of ADR-004 and ADR-014; `NEXA-TYPE-0005` is registered.
+- Type checker, typed HIR, `schemas/hir.schema.json`, and the `nexa check` development command.
+- Nine MVP vectors for bindings, imports, literals, and conversions.
+
 ## Known issues not addressed
-M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `currency_implicit.nx` omits a return type; `NUM-006` is scheduled at M12.
+`schemas/ir-envelope.schema.json` still lists HIR as a level, but cannot hold literal values or symbols. HIR uses its own schema; the envelope is to be revised for MIR in M6. M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `currency_implicit.nx` omits a return type; `NUM-006` is scheduled at M12.

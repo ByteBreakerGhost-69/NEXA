@@ -3,12 +3,15 @@
 //! Lexing and parsing are local and deterministic: no model, network, or file access.
 
 pub mod ast;
+mod check;
 pub mod diagnostic;
 mod format;
+pub mod hir;
 mod json;
 mod lex;
 mod parse;
 
+pub use check::check;
 pub use diagnostic::{Code, Diagnostic, Location, Span, Stage};
 pub use format::format;
 pub use parse::parse;

@@ -1,11 +1,11 @@
-//! Bounded, deterministic fuzz tests of the parser and formatter.
+//! Bounded, deterministic fuzz tests of the parser, formatter, and type checker.
 //!
 //! `NEXA_FUZZ_ITERATIONS` and `NEXA_FUZZ_SEED` select a longer or different run.
 //! A failure prints the source that caused it.
 
 use std::path::Path;
 
-use nexa::{Diagnostic, Location, Options, format, parse};
+use nexa::{Diagnostic, Location, Options, check, format, parse};
 
 /// SplitMix64: small, fast, and good enough for test data.
 struct Random(u64);
@@ -107,9 +107,25 @@ fn check_any(source: &[u8]) -> bool {
                 tree(once.as_bytes()),
                 "formatting changed the tree"
             );
+            check_types(source, once.as_bytes());
             true
         }
     }
+}
+
+/// Checking ends normally, and formatting does not change its outcome.
+fn check_types(source: &[u8], formatted: &[u8]) {
+    let outcome = |source| {
+        let module = parse(source, &Options::default()).unwrap();
+        let result = check(&module);
+        if let Err(d) = &result {
+            check_diagnostic(source, d);
+        }
+        result
+            .map(|p| p.functions.len())
+            .map_err(|d| (d.code, d.message))
+    };
+    assert_eq!(outcome(source), outcome(formatted));
 }
 
 const NAMES: &[&str] = &[
