@@ -1,0 +1,161 @@
+$ python --version
+Python 3.14.6
+[exit 0]
+
+$ python -B spikes/m0.1-parser/test_spike.py -v
+test_every_truncation_and_deletion_is_handled (__main__.Spike.test_every_truncation_and_deletion_is_handled) ... ok
+test_invalid_missing_brace (__main__.Spike.test_invalid_missing_brace) ... ok
+test_invalid_missing_terminator_fixture (__main__.Spike.test_invalid_missing_terminator_fixture) ... ok
+test_left_associative (__main__.Spike.test_left_associative) ... ok
+test_nesting_limit (__main__.Spike.test_nesting_limit) ... ok
+test_output_is_identical_across_processes (__main__.Spike.test_output_is_identical_across_processes) ... ok
+test_spans_are_byte_offsets (__main__.Spike.test_spans_are_byte_offsets) ... ok
+test_valid_basic_function (__main__.Spike.test_valid_basic_function) ... ok
+test_valid_precedence_fixture (__main__.Spike.test_valid_precedence_fixture) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.859s
+
+OK
+[exit 0]
+
+$ python -B spikes/m0.1-parser/nexa_parse.py test-vectors/mvp/syntax/valid/operator_precedence.nx
+{
+  "grammar_version": "0.1",
+  "status": "parsed",
+  "summary": "module test.precedence; function combine(I64,I64,I64)->I64; tail expression a+(b*-c)",
+  "ast": {
+    "kind": "Module",
+    "span": [
+      0,
+      80
+    ],
+    "name": "test.precedence",
+    "declarations": [
+      {
+        "kind": "Function",
+        "span": [
+          24,
+          80
+        ],
+        "name": "combine",
+        "parameters": [
+          {
+            "kind": "Parameter",
+            "span": [
+              35,
+              41
+            ],
+            "name": "a",
+            "type": "I64"
+          },
+          {
+            "kind": "Parameter",
+            "span": [
+              43,
+              49
+            ],
+            "name": "b",
+            "type": "I64"
+          },
+          {
+            "kind": "Parameter",
+            "span": [
+              51,
+              57
+            ],
+            "name": "c",
+            "type": "I64"
+          }
+        ],
+        "return_type": "I64",
+        "tail": {
+          "kind": "Binary",
+          "span": [
+            68,
+            78
+          ],
+          "op": "+",
+          "left": {
+            "kind": "Name",
+            "span": [
+              68,
+              69
+            ],
+            "name": "a"
+          },
+          "right": {
+            "kind": "Binary",
+            "span": [
+              72,
+              78
+            ],
+            "op": "*",
+            "left": {
+              "kind": "Name",
+              "span": [
+                72,
+                73
+              ],
+              "name": "b"
+            },
+            "right": {
+              "kind": "Unary",
+              "span": [
+                76,
+                78
+              ],
+              "op": "-",
+              "operand": {
+                "kind": "Name",
+                "span": [
+                  77,
+                  78
+                ],
+                "name": "c"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}
+[exit 0]
+
+$ python -B spikes/m0.1-parser/nexa_parse.py test-vectors/mvp/syntax/invalid/missing_terminator.nx
+{
+  "grammar_version": "0.1",
+  "status": "rejected",
+  "diagnostic": {
+    "code": "NEXA-PARSE-0001",
+    "severity": "error",
+    "message": "Expected ';', found 'fn'",
+    "stage": "parse",
+    "primary_span": {
+      "file": "test-vectors/mvp/syntax/invalid/missing_terminator.nx",
+      "start": 26,
+      "end": 28
+    }
+  }
+}
+[exit 1]
+
+$ python -B spikes/m0.1-parser/nexa_parse.py test-vectors/mvp/syntax/invalid/missing_brace.nx
+{
+  "grammar_version": "0.1",
+  "status": "rejected",
+  "diagnostic": {
+    "code": "NEXA-PARSE-0001",
+    "severity": "error",
+    "message": "Expected '}', found end of input",
+    "stage": "parse",
+    "primary_span": {
+      "file": "test-vectors/mvp/syntax/invalid/missing_brace.nx",
+      "start": 48,
+      "end": 48
+    }
+  }
+}
+[exit 1]
+

@@ -1,0 +1,22 @@
+{
+  "obligation_id": "postcondition-0001",
+  "obligation_hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "status": "UNKNOWN",
+  "assumptions": [],
+  "logic_profile": "QF_LIA",
+  "solver": "candidate-solver-version",
+  "checker": null,
+  "proof_artifact_digest": null,
+  "counterexample_ref": null,
+  "tool_versions": {
+    "compiler": "0.1-dev",
+    "solver": "candidate"
+  },
+  "resource_usage": {
+    "elapsed_ms": 5000,
+    "peak_memory_bytes": 10485760
+  },
+  "notes": [
+    "Timeout: not proved."
+  ]
+}

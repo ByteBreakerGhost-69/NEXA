@@ -1,0 +1,3 @@
+// leading comment
+module test.comments;
+fn main() -> I64 { 1 + 2 } // trailing

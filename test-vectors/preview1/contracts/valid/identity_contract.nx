@@ -1,0 +1,9 @@
+module test.contract_identity;
+fn positive_identity(x: I64) -> I64
+with contract {
+  requires x > 0;
+  ensures result > 0;
+}
+{
+  x
+}

@@ -1,0 +1,14 @@
+{
+  "vector_id": "MVP-ICE-001",
+  "input": "test-vectors/mvp/internal/internal_error.inject.json",
+  "tier": "MVP",
+  "category": "internal_fault_injection",
+  "expected_outcome": "REJECT",
+  "expected_diagnostic_code": "NEXA-INTERNAL-0001",
+  "expected": {
+    "stage": "after_type_check",
+    "stack_trace_exposed": false,
+    "success_artifact_emitted": false
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

@@ -1,0 +1,2 @@
+module test.no_terminator
+fn main() -> I64 { 1 }

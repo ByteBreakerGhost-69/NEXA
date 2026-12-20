@@ -1,0 +1,18 @@
+{
+  "id": "TYPE-778",
+  "area": "Type System",
+  "priority": "COULD",
+  "scope": "DEFERRED",
+  "milestone": null,
+  "owner": "Type System Lead",
+  "statement": "Example valid deferred record.",
+  "acceptance": [
+    "Schema accepts DEFERRED scope."
+  ],
+  "failure_behavior": "No implementation is scheduled.",
+  "dependencies": [],
+  "lifecycle": "ACTIVE",
+  "superseded_by": [],
+  "implementation_status": "DEFERRED",
+  "verification_status": "UNSUPPORTED"
+}

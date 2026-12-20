@@ -1,0 +1,13 @@
+{
+  "vector_id": "SCHEMA-IR-INVALID-001",
+  "input": "test-vectors/schema-invalid/ir_mir_missing_metadata.envelope.json",
+  "tier": "PREVIEW_1",
+  "category": "schema_negative",
+  "expected_outcome": "REJECT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "schema": "ir-envelope.schema.json",
+    "rule": "MIR nodes require effects,numeric_mode,source_span,unit,shape,ownership,provenance"
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

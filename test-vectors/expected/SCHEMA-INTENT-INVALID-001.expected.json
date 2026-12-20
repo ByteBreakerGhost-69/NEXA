@@ -1,0 +1,13 @@
+{
+  "vector_id": "SCHEMA-INTENT-INVALID-001",
+  "input": "test-vectors/schema-invalid/intent_missing_approval_dependencies.intent.json",
+  "tier": "PREVIEW_2",
+  "category": "schema_negative",
+  "expected_outcome": "REJECT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "schema": "intent.schema.json",
+    "rule": "approval_policy and allowed_dependencies required"
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nexa.invalid/schemas/proof-result-0.1.schema.json",
+  "title": "NEXA Proof Result v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "obligation_id",
+    "obligation_hash",
+    "status",
+    "assumptions",
+    "tool_versions",
+    "resource_usage"
+  ],
+  "properties": {
+    "obligation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "obligation_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{64}$"
+    },
+    "status": {
+      "enum": [
+        "PROVED",
+        "RUNTIME_CHECKED",
+        "TESTED",
+        "ASSUMED",
+        "UNKNOWN",
+        "UNSUPPORTED",
+        "FAILED"
+      ]
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "logic_profile": {
+      "type": "string"
+    },
+    "solver": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "checker": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "proof_artifact_digest": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-fA-F]{64}$"
+    },
+    "counterexample_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "tool_versions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "resource_usage": {
+      "type": "object",
+      "required": [
+        "elapsed_ms"
+      ],
+      "properties": {
+        "elapsed_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "peak_memory_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "PROVED"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "checker",
+          "proof_artifact_digest",
+          "obligation_hash"
+        ],
+        "properties": {
+          "checker": {
+            "type": "string",
+            "minLength": 1
+          },
+          "proof_artifact_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{64}$"
+          },
+          "obligation_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{64}$"
+          }
+        }
+      }
+    }
+  ]
+}

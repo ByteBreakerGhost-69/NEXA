@@ -1,0 +1,13 @@
+{
+  "vector_id": "P1-TYPE-INVALID-001",
+  "input": "test-vectors/preview1/types/invalid/unit_mismatch.nx",
+  "tier": "PREVIEW_1",
+  "category": "type_check",
+  "expected_outcome": "REJECT",
+  "expected_diagnostic_code": "NEXA-TYPE-0003",
+  "expected": {
+    "message": "Incompatible dimensions",
+    "artifact_emitted": false
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

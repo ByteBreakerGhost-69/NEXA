@@ -1,0 +1,2 @@
+module test.units;
+fn sum(a: Quantity<I64, Meter>, b: Quantity<I64, Meter>) -> Quantity<I64, Meter> { a + b }

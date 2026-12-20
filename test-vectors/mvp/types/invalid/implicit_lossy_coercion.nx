@@ -1,0 +1,2 @@
+module test.lossy;
+fn bad(value: F64) -> I64 { value }

@@ -1,0 +1,14 @@
+{
+  "vector_id": "MVP-RESOURCE-001",
+  "input": "test-vectors/mvp/resources/resource_limit.request.json",
+  "tier": "MVP",
+  "category": "resource_limit",
+  "expected_outcome": "REJECT",
+  "expected_diagnostic_code": "NEXA-RESOURCE-0001",
+  "expected": {
+    "limit": "max_nesting_depth",
+    "configured_value": 2,
+    "artifact_emitted": false
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

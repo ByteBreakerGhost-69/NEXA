@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nexa.invalid/schemas/diagnostic-0.1.schema.json",
+  "title": "NEXA Diagnostic v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "code",
+    "severity",
+    "message",
+    "stage"
+  ],
+  "properties": {
+    "code": {
+      "type": "string",
+      "pattern": "^NEXA-[A-Z]+-[0-9]{4}$"
+    },
+    "severity": {
+      "enum": [
+        "error",
+        "warning",
+        "info",
+        "hint"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    },
+    "explanation": {
+      "type": "string"
+    },
+    "stage": {
+      "type": "string",
+      "minLength": 1
+    },
+    "primary_span": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "file",
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "no_location_reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "related": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "data": {
+      "type": "object"
+    },
+    "remediation": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "severity": {
+            "const": "error"
+          }
+        },
+        "required": [
+          "severity"
+        ]
+      },
+      "then": {
+        "oneOf": [
+          {
+            "required": [
+              "primary_span"
+            ],
+            "properties": {
+              "primary_span": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "required": [
+              "no_location_reason"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

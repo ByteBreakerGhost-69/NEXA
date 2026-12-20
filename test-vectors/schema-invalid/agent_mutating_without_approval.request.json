@@ -1,0 +1,13 @@
+{
+  "protocol_version": "0.1",
+  "request_id": "schema-mut-001",
+  "method": "patch.apply",
+  "method_class": "MUTATING",
+  "params": {
+    "patch_id": "p1"
+  },
+  "deadline_ms": 1000,
+  "capability": "write_project",
+  "project_scope": "./",
+  "idempotency_key": "idem-1"
+}

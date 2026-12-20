@@ -1,0 +1,14 @@
+{
+  "id": "TYPE-777",
+  "area": "Type System",
+  "priority": "MUST",
+  "scope": "DEFERRED",
+  "milestone": null,
+  "statement": "Legacy deferred requirement",
+  "acceptance": [
+    "Migration record exists."
+  ],
+  "failure_behavior": "Do not implement.",
+  "dependencies": [],
+  "lifecycle": "ACTIVE"
+}

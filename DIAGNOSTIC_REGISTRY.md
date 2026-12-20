@@ -1,0 +1,31 @@
+# NEXA Diagnostic Code Registry v4.1
+
+This registry defines the stable baseline diagnostic codes used by the MVP golden corpus. Codes are immutable once released; a retired code remains reserved and is never reused. Every diagnostic MUST comply with `schemas/diagnostic.schema.json` and DIAG-002: an error has `primary_span` or `no_location_reason`.
+
+| Category | Stable code | Meaning | MVP status | Expected source location |
+|---|---|---|---|---|
+| Invalid token | `NEXA-LEX-0001` | Illegal character, malformed numeric literal, or malformed lexical token. | MVP | Offending token span. |
+| Parse error | `NEXA-PARSE-0001` | Token sequence cannot form an MVP grammar production, including missing brace or terminator. | MVP | Unexpected token; at end of input, the zero-width point after the last token. |
+| Unknown name | `NEXA-NAME-0001` | Identifier reference cannot be resolved in the current module/scope. | MVP | Identifier reference span. |
+| Duplicate declaration | `NEXA-DECL-0001` | Name is declared more than once in a scope where duplicate declarations are forbidden. | MVP | Later declaration span plus related first declaration. |
+| Type mismatch | `NEXA-TYPE-0001` | Types are incompatible under the MVP primitive type rules. | MVP | Expression/return/argument span. |
+| Invalid coercion | `NEXA-TYPE-0002` | Implicit conversion would lose precision or change type semantics. | MVP | Conversion expression or assignment span. |
+| Unsupported feature | `NEXA-FEATURE-0001` | Source construct is recognized but outside the selected release tier. | MVP gate | Feature keyword or construct span. |
+| Resource limit | `NEXA-RESOURCE-0001` | Configured parser/interpreter/solver resource budget is exceeded. | MVP interpreter/parser; later solver | Exhaustion point, or `no_location_reason` if no source span exists. |
+| Integer overflow | `NEXA-ARITH-0001` | Checked `I64` arithmetic result is not representable. | MVP interpreter | Arithmetic expression span. |
+| Integer division by zero | `NEXA-ARITH-0002` | `I64` `/` or `%` has a zero divisor. | MVP interpreter | Arithmetic expression span. |
+| Internal compiler error | `NEXA-INTERNAL-0001` | Fault-injected or unexpected compiler invariant failure; never use for user semantic errors. | Harness only | Source span when attributable; otherwise `no_location_reason`. |
+
+## Preview-specific codes already used by the corpus
+- `NEXA-VERIFY-0001`: a supported contract obligation fails; expected verification status is `FAILED`.
+- `NEXA-TYPE-0003`: incompatible unit/quantity operation (Preview 1).
+- `NEXA-TYPE-0004`: incompatible currency operation or missing explicit conversion context (Preview 1).
+- `SCHEMA-AGENT-APPROVAL`: protocol policy validation error for mutation without approval (Preview 2; not a language compiler diagnostic).
+
+## Registry rules
+- Span units and line/column conversion are defined in PRD 02 section 5.1.
+- A code is never reassigned to a different category or meaning.
+- Diagnostic text may improve, but code and structured data remain stable within a major protocol version.
+- A diagnostic with no meaningful source location MUST provide `no_location_reason`.
+- An ICE is a compiler defect; it must not be emitted as the normal result for invalid user source.
+- Registry changes require a change record and compatibility note.

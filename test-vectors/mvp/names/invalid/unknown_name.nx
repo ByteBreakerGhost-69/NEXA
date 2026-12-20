@@ -1,0 +1,2 @@
+module test.unknown;
+fn main() -> I64 { missing_value }

@@ -1,0 +1,2 @@
+module test.unsupported;
+async fn main() -> I64 { 1 }

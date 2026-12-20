@@ -1,0 +1,7 @@
+module test.loop;
+fn main() -> I64 {
+  for i in 0..5 {
+    if i * i > 8 { return i; } else { };
+  }
+  0
+}

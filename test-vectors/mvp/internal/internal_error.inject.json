@@ -1,0 +1,6 @@
+{
+  "harness": "compiler_fault_injection_v1",
+  "fault_point": "assert_invariant_after_type_check",
+  "source_path": "test-vectors/mvp/syntax/valid/basic_function.nx",
+  "expected_redaction": "no environment secrets or host paths"
+}

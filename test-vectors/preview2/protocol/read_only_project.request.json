@@ -1,0 +1,10 @@
+{
+  "protocol_version": "0.1",
+  "request_id": "test-read-001",
+  "method": "workspace.describe",
+  "method_class": "READ",
+  "params": {},
+  "deadline_ms": 5000,
+  "capability": "read_project",
+  "project_scope": "./"
+}

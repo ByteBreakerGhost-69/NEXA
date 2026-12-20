@@ -1,0 +1,117 @@
+{
+  "catalog_rows": 177,
+  "catalog_active": 165,
+  "catalog_superseded": 12,
+  "priority_counts_active": {
+    "MUST": 143,
+    "SHOULD": 13,
+    "COULD": 9
+  },
+  "scope_counts_active": {
+    "M0_GATE": 24,
+    "PREVIEW_2": 40,
+    "PREVIEW_3": 47,
+    "MVP": 28,
+    "PREVIEW_1": 20,
+    "DEFERRED": 1,
+    "RESEARCH": 5
+  },
+  "duplicate_catalog_ids": "PASS",
+  "unknown_dependencies": "PASS",
+  "dependency_cycles": "PASS",
+  "earlier_to_later_dependencies": "PASS",
+  "prd02_05_exact_statement_id_counts": {
+    "02_LANGUAGE_SYNTAX_AND_GRAMMAR.md": 7,
+    "03_LANGUAGE_SEMANTICS_EFFECTS_AND_MEMORY.md": 9,
+    "04_TYPE_SYSTEM_SPECIFICATION.md": 11,
+    "05_CONTRACTS_AND_FORMAL_VERIFICATION.md": 13
+  },
+  "fr_canonical_statement_matches": 7,
+  "legacy_prd_id_mappings": 33,
+  "superseded_alias_count": 12,
+  "test_vectors": 29,
+  "input_expected_pairs": "PASS",
+  "unit_currency_vectors_preview1": "PASS",
+  "false_postcondition_x_minus_1": "PASS",
+  "schema_validation": {
+    "proof_proved_without_checker.result.json": {
+      "schema": "proof-result",
+      "expected": "REJECT",
+      "actual": "REJECT",
+      "errors": 2
+    },
+    "agent_mutating_without_approval.request.json": {
+      "schema": "agent-request",
+      "expected": "REJECT",
+      "actual": "REJECT",
+      "errors": 1
+    },
+    "diagnostic_error_without_location.diagnostic.json": {
+      "schema": "diagnostic",
+      "expected": "REJECT",
+      "actual": "REJECT",
+      "errors": 1
+    },
+    "ir_mir_missing_metadata.envelope.json": {
+      "schema": "ir-envelope",
+      "expected": "REJECT",
+      "actual": "REJECT",
+      "errors": 7
+    },
+    "intent_missing_approval_dependencies.intent.json": {
+      "schema": "intent",
+      "expected": "REJECT",
+      "actual": "REJECT",
+      "errors": 2
+    },
+    "requirement_missing_owner.requirement.json": {
+      "schema": "requirement",
+      "expected": "REJECT",
+      "actual": "REJECT",
+      "errors": 1
+    },
+    "requirement_deferred_with_milestone.requirement.json": {
+      "schema": "requirement",
+      "expected": "REJECT",
+      "actual": "REJECT",
+      "errors": 1
+    },
+    "requirement_deferred_valid.requirement.json": {
+      "schema": "requirement",
+      "expected": "ACCEPT",
+      "actual": "ACCEPT",
+      "errors": 0
+    },
+    "proof_unknown.result.json": {
+      "schema": "proof-result",
+      "expected": "ACCEPT",
+      "actual": "ACCEPT",
+      "errors": 0
+    },
+    "read_only_project.request.json": {
+      "schema": "agent-request",
+      "expected": "ACCEPT",
+      "actual": "ACCEPT",
+      "errors": 0
+    }
+  },
+  "schema_positive_controls": 7,
+  "diagnostic_registry_base_categories": 9,
+  "markdown_paths_checked": 47,
+  "missing_paths": [],
+  "risk_rows": 10,
+  "traceability_families": 41,
+  "claude_first_task": "M0.1 single parser vertical slice",
+  "mvp_scope": "M1-M2",
+  "all_check_scripts_run": "RUN",
+  "nexa_compiler_execution": "NOT RUN (compiler is not part of the specification pack)",
+  "proof_checker_execution": "NOT RUN (proof checker is not part of the specification pack)",
+  "native_performance_benchmarks": "NOT RUN (no NEXA executable exists in this pack)",
+  "expected_sidecar_validation": "RUN (schema/oracle structure only; not compiler execution)",
+  "sha256_entries": 122,
+  "sha256_integrity": "PASS",
+  "manifest_content_files": 121,
+  "manifest_count_integrity": "PASS",
+  "archive_entries": 123,
+  "zip_integrity": "PASS"
+}

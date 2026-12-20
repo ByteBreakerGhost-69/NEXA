@@ -1,0 +1,13 @@
+{
+  "vector_id": "P2-PROTO-READ-001",
+  "input": "test-vectors/preview2/protocol/read_only_project.request.json",
+  "tier": "PREVIEW_2",
+  "category": "agent_request_schema",
+  "expected_outcome": "ACCEPT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "method_class": "READ",
+    "mutated": false
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

@@ -1,0 +1,14 @@
+{
+  "obligation_id": "proof-001",
+  "obligation_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "status": "PROVED",
+  "assumptions": [],
+  "tool_versions": {
+    "compiler": "0.1"
+  },
+  "resource_usage": {
+    "elapsed_ms": 1
+  },
+  "checker": null,
+  "proof_artifact_digest": null
+}

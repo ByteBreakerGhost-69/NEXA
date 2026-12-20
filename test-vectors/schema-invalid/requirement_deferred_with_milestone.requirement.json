@@ -1,0 +1,16 @@
+{
+  "id": "G-999",
+  "area": "Governance",
+  "priority": "SHOULD",
+  "scope": "DEFERRED",
+  "milestone": "M4",
+  "owner": "Architecture Steward",
+  "statement": "Schema negative fixture only",
+  "acceptance": [
+    "Must reject deferred milestone"
+  ],
+  "failure_behavior": "Reject non-null milestone for DEFERRED scope.",
+  "dependencies": [],
+  "lifecycle": "ACTIVE",
+  "superseded_by": []
+}

@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nexa.invalid/schemas/agent-request-0.1.schema.json",
+  "title": "NEXA Agent Request v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol_version",
+    "request_id",
+    "method",
+    "method_class",
+    "params",
+    "deadline_ms",
+    "capability",
+    "project_scope"
+  ],
+  "properties": {
+    "protocol_version": {
+      "const": "0.1"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "method": {
+      "enum": [
+        "workspace.describe",
+        "workspace.status",
+        "symbol.lookup",
+        "type.explain",
+        "contract.list",
+        "proof.obligations",
+        "patch.preview",
+        "patch.apply"
+      ]
+    },
+    "method_class": {
+      "enum": [
+        "READ",
+        "MUTATING"
+      ]
+    },
+    "params": {
+      "type": "object"
+    },
+    "deadline_ms": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3600000
+    },
+    "capability": {
+      "enum": [
+        "read_project",
+        "write_project"
+      ]
+    },
+    "project_scope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "approval_reference": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "method": {
+            "enum": [
+              "workspace.describe",
+              "workspace.status",
+              "symbol.lookup",
+              "type.explain",
+              "contract.list",
+              "proof.obligations",
+              "patch.preview"
+            ]
+          }
+        },
+        "required": [
+          "method"
+        ]
+      },
+      "then": {
+        "properties": {
+          "method_class": {
+            "const": "READ"
+          },
+          "capability": {
+            "const": "read_project"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "method": {
+            "const": "patch.apply"
+          }
+        },
+        "required": [
+          "method"
+        ]
+      },
+      "then": {
+        "properties": {
+          "method_class": {
+            "const": "MUTATING"
+          },
+          "capability": {
+            "const": "write_project"
+          }
+        },
+        "required": [
+          "approval_reference",
+          "idempotency_key"
+        ]
+      }
+    }
+  ]
+}

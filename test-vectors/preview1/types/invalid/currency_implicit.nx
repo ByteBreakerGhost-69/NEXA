@@ -1,0 +1,2 @@
+module test.fx_bad;
+fn invalid(a: Currency<USD>, b: Currency<IDR>) { a + b }

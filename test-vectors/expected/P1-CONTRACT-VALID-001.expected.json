@@ -1,0 +1,15 @@
+{
+  "vector_id": "P1-CONTRACT-VALID-001",
+  "input": "test-vectors/preview1/contracts/valid/identity_contract.nx",
+  "tier": "PREVIEW_1",
+  "category": "verification",
+  "expected_outcome": "PROVED",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "verification_status": "PROVED",
+    "checker_required": true,
+    "artifact_digest_required": true,
+    "obligation_hash_required": true
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

@@ -1,0 +1,2 @@
+module test.basic;
+fn add(a: I64, b: I64) -> I64 { a + b }

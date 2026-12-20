@@ -1,0 +1,9 @@
+module demo.intent;
+intent forecast_growth {
+  goal: "Forecast quarterly real GDP growth";
+  inputs: ["gdp_growth: TimeSeries<Quarterly>"];
+  outputs: ["forecast", "interval", "diagnostics"];
+  assumptions: ["input series is correctly indexed"];
+  allowed_dependencies: ["nexa.econometrics"];
+  approval_policy: human_approval;
+}

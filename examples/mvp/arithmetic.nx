@@ -1,0 +1,7 @@
+module demo.arithmetic;
+fn square(x: I64) -> I64 {
+  x * x
+}
+fn main() -> I64 {
+  square(7)
+}

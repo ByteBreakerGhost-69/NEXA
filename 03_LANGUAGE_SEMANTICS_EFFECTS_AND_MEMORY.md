@@ -1,0 +1,42 @@
+# PRD 03 — Core Semantics, Effects, Ownership & Errors v4.1
+
+## 1. Objective
+Specify runtime meaning independently of syntax, compiler implementation, or AI interpretation. The MVP semantics are intentionally small and single-threaded.
+
+## 2. Normative requirements
+
+| Canonical ID | Exact catalog statement | Release scope | Milestone |
+|---|---|---|---|
+| `SEM-001` | Specify expression and argument evaluation order. | MVP | M2 |
+| `SEM-002` | Specify overflow behavior per integer operation/type. | MVP | M2 |
+| `NUM-001` | Define MVP integer and F64 arithmetic semantics, including division by zero, overflow, exceptional values, and conversion boundaries for the supported subset. | MVP | M2 |
+| `SEM-003` | Define typed error propagation and distinguish error from absence in the tier where Result/Option becomes available; MVP interpreter errors remain explicit typed runtime/compiler outcomes. | MVP | M2 |
+| `SEM-004` | Represent observable effects for optimizer analysis. | PREVIEW_2 | M6 |
+| `SEM-005` | Restrict the initial proof subset to pure, bounded expressions whose semantics are explicitly specified. | PREVIEW_1 | M5 |
+| `SEM-007` | Define the panic/abort boundary and prevent panic/abort from being silently converted into ordinary success. | MVP | M2 |
+| `SEM-008` | Defer concurrency semantics until the memory/ownership model and concurrency conformance suite are approved. | DEFERRED | — |
+| `SEM-009` | Define initialization, immutable binding, and reassignment rules for the MVP subset. | MVP | M2 |
+
+These IDs are references to PRD 36; PRD 36 is the sole normative source. Legacy local IDs are mapped in `ID_MIGRATION_MAP_v4.1.md`.
+
+## 3. MVP operational semantics
+- MVP supports pure function calls, immutable locals, primitive values, arithmetic/comparison, `if` expressions, and bounded `for` loops.
+- Expression and function argument evaluation is left-to-right.
+- Integer arithmetic uses the specified checked-overflow policy; overflow returns a typed arithmetic error (`NEXA-ARITH-0001`) rather than wrapping silently. The error span is the whole arithmetic expression.
+- `F64` follows the numeric behavior defined for the MVP subset in PRD 13. Integer and floating-point division-by-zero are distinct cases: `I64` `/` or `%` by zero returns `NEXA-ARITH-0002`; `F64` division by zero follows IEEE 754 default results (infinity or NaN) and is not an error.
+- Open for ADR-004 before M2 exit: rounding direction of `I64` `/` and sign of `%`, whether `%` applies to `F64`, and how the minimum `I64` value is written as a literal.
+- `let` bindings are immutable and must be initialized at declaration. `var` is not in MVP.
+- Function bodies return the tail expression; explicit `return` is allowed with a type-consistent value.
+- `Result`/`Option`, user-defined records/enums, and mutable bindings are outside MVP unless a later release manifest explicitly includes them.
+
+## 4. Effects and optimizer boundary
+MVP programs are treated as pure except for interpreter-level output in the CLI harness. Observable effects (`IO`, `State`, `Random`, `Device`, `Async`, `Unsafe`, `Foreign`) are introduced only in their assigned later milestone. An optimizer may not reorder observable effects. A pure MVP function has an empty effect set by definition.
+
+## 5. Ownership and memory design
+The exact safe-memory model is not selected yet. M0 records an ADR comparing ownership/borrowing and region-based approaches. No Rust-equivalent safety claim is permitted before the rules, aliasing model, resource lifecycle, and adversarial test suite exist. Concurrency and manual resource ownership remain deferred.
+
+## 6. LLVM/backend semantic boundary
+If a later backend uses LLVM, NEXA must specify an explicit semantic mapping for overflow, invalid operations, memory accesses, poison/undef propagation, and observable effects. Backend semantics must not accidentally strengthen assumptions beyond NEXA source semantics. Backend lowering is Preview 2, not an MVP dependency.
+
+## 7. Acceptance criteria
+M2 has a written operational/reference semantics for every supported construct. Tests cover evaluation order, primitive arithmetic, overflow, division by zero, binding initialization, immutable reassignment, branches, and bounded loops. Unsupported concurrency or resource features produce an explicit diagnostic.

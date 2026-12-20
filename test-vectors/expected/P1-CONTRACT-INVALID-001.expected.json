@@ -1,0 +1,19 @@
+{
+  "vector_id": "P1-CONTRACT-INVALID-001",
+  "input": "test-vectors/preview1/contracts/invalid/false_postcondition.draft.nx",
+  "tier": "PREVIEW_1",
+  "category": "verification",
+  "expected_outcome": "FAILED",
+  "expected_diagnostic_code": "NEXA-VERIFY-0001",
+  "expected": {
+    "verification_status": "FAILED",
+    "counterexample": {
+      "x": 1,
+      "result": 0
+    },
+    "assumptions": [
+      "x > 0"
+    ]
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

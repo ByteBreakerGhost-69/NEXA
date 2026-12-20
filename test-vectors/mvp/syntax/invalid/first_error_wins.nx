@@ -1,0 +1,2 @@
+module test.first_error
+fn main() -> I64 { 1 @ 2 }

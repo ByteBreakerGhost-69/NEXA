@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nexa.invalid/schemas/intent-0.1.schema.json",
+  "title": "NEXA Intent Specification v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "goal",
+    "inputs",
+    "outputs",
+    "assumptions",
+    "constraints",
+    "acceptance",
+    "allowed_effects",
+    "allowed_dependencies",
+    "approval_policy",
+    "risk_level"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1"
+    },
+    "goal": {
+      "type": "string",
+      "minLength": 1
+    },
+    "natural_language_context": {
+      "type": "string"
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "classification": {
+            "enum": [
+              "public",
+              "internal",
+              "confidential",
+              "restricted"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "statement"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "correctness",
+              "numeric",
+              "performance",
+              "security",
+              "compatibility",
+              "resource"
+            ]
+          },
+          "statement": {
+            "type": "string"
+          },
+          "hard": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "acceptance": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "description"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          },
+          "expected": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "allowed_effects": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "read_project",
+          "write_project",
+          "execute_tests",
+          "execute_build",
+          "network",
+          "secrets",
+          "deploy",
+          "device"
+        ]
+      }
+    },
+    "allowed_dependencies": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "approval_policy": {
+      "enum": [
+        "none_within_scope",
+        "preview_required",
+        "human_approval",
+        "explicit_each_action"
+      ]
+    },
+    "risk_level": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "vector_id": "SCHEMA-REQ-DEFERRED-INVALID-001",
+  "input": "test-vectors/schema-invalid/requirement_deferred_with_milestone.requirement.json",
+  "tier": "SCHEMA",
+  "category": "schema_validation",
+  "expected_outcome": "REJECT",
+  "expected_diagnostic_code": "JSON-SCHEMA-INVALID",
+  "expected": {
+    "schema": "requirement",
+    "invalid_property": "milestone",
+    "reason": "DEFERRED scope requires null milestone"
+  },
+  "oracle_note": "Specification oracle only; this fixture is run against the JSON Schema in the pack validation."
+}

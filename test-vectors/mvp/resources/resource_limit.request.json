@@ -1,0 +1,7 @@
+{
+  "source": "module test.deep; fn main() -> I64 { 1 }",
+  "configured_limits": {
+    "max_nesting_depth": 2
+  },
+  "test_action": "parse_with_injected_nesting_depth"
+}

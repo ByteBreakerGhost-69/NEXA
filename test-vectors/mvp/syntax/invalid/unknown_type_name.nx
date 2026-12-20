@@ -1,0 +1,2 @@
+module test.unknown_type;
+fn main(a: Quantity) -> I64 { 1 }

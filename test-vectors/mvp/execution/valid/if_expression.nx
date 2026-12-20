@@ -1,0 +1,5 @@
+module test.branch;
+fn larger(a: I64, b: I64) -> I64 {
+  if a > b { a } else { b }
+}
+fn main() -> I64 { larger(3, 8) }

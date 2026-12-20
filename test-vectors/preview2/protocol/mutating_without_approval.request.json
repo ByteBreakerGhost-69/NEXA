@@ -1,0 +1,12 @@
+{
+  "protocol_version": "0.1",
+  "request_id": "test-write-001",
+  "method": "patch.apply",
+  "method_class": "MUTATING",
+  "params": {
+    "patch_id": "candidate-1"
+  },
+  "deadline_ms": 5000,
+  "capability": "write_project",
+  "project_scope": "./"
+}

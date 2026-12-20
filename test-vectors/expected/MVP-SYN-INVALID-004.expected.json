@@ -1,0 +1,16 @@
+{
+  "vector_id": "MVP-SYN-INVALID-004",
+  "input": "test-vectors/mvp/syntax/invalid/unknown_type_name.nx",
+  "tier": "MVP",
+  "category": "syntax",
+  "expected_outcome": "REJECT",
+  "expected_diagnostic_code": "NEXA-PARSE-0001",
+  "expected": {
+    "line": 2,
+    "column": 12,
+    "end_line": 2,
+    "end_column": 20,
+    "artifact_emitted": false
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

@@ -1,0 +1,13 @@
+{
+  "vector_id": "SCHEMA-PROOF-INVALID-001",
+  "input": "test-vectors/schema-invalid/proof_proved_without_checker.result.json",
+  "tier": "PREVIEW_1",
+  "category": "schema_negative",
+  "expected_outcome": "REJECT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "schema": "proof-result.schema.json",
+    "rule": "PROVED requires checker, 64-hex digest, and 64-hex obligation hash"
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

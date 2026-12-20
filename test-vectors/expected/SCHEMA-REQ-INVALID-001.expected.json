@@ -1,0 +1,13 @@
+{
+  "vector_id": "SCHEMA-REQ-INVALID-001",
+  "input": "test-vectors/schema-invalid/requirement_missing_owner.requirement.json",
+  "tier": "M0_GATE",
+  "category": "schema_negative",
+  "expected_outcome": "REJECT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "schema": "requirement.schema.json",
+    "rule": "owner is required"
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

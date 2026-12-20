@@ -1,0 +1,2 @@
+module test.bad_number;
+fn main() -> I64 { 1abc }

@@ -1,0 +1,2 @@
+module test.units_bad;
+fn invalid(a: Quantity<I64, Meter>, b: Quantity<I64, Second>) -> Quantity<I64, Meter> { a + b }

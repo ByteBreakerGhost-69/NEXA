@@ -1,0 +1,16 @@
+{
+  "vector_id": "MVP-FEATURE-INVALID-001",
+  "input": "test-vectors/mvp/features/invalid/unsupported_feature.nx",
+  "tier": "MVP",
+  "category": "feature_gate",
+  "expected_outcome": "REJECT",
+  "expected_diagnostic_code": "NEXA-FEATURE-0001",
+  "expected": {
+    "line": 2,
+    "column": 1,
+    "end_line": 2,
+    "end_column": 6,
+    "artifact_emitted": false
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

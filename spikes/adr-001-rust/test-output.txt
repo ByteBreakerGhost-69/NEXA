@@ -1,0 +1,44 @@
+$ rustc --version
+rustc 1.100.1 (20ddd0171 2026-11-25)
+[exit 0]
+
+$ cargo fmt --check
+[exit 0]
+
+$ cargo clippy --offline --all-targets -- -D warnings
+    Checking nexa-proto v0.0.0 (D:\NEXA\spikes\adr-001-rust)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.65s
+[exit 0]
+
+$ cargo test --offline --test corpus -- --nocapture
+   Compiling nexa-proto v0.0.0 (D:\NEXA\spikes\adr-001-rust)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.98s
+     Running tests\corpus.rs (target\debug\build\nexa-proto/78850683ee47b73d\out\corpus-78850683ee47b73d.exe)
+
+running 8 tests
+test unicode_identifiers_are_reported_as_unimplemented ... ok
+test rejects_syntax_errors ... ok
+test invalid_utf8_does_not_mask_an_earlier_error ... ok
+test accepts_valid_constructs ... ok
+test rejects_type_and_name_errors ... ok
+test limits_stop_deep_and_long_input ... ok
+accepted 7, rejected 11, accepted before runtime error 2
+test front_end_matches_every_mvp_source_vector ... ok
+test every_truncation_and_deletion_returns_normally ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+[exit 0]
+
+$ ./target/debug/nexa-proto.exe ../../test-vectors/mvp/execution/valid/for_early_return.nx
+../../test-vectors/mvp/execution/valid/for_early_return.nx: ok, 1 function(s)
+[exit 0]
+
+$ ./target/debug/nexa-proto.exe ../../test-vectors/mvp/syntax/invalid/first_error_wins.nx
+../../test-vectors/mvp/syntax/invalid/first_error_wins.nx:2:1: NEXA-PARSE-0001: Expected ';', found 'fn'
+[exit 1]
+
+$ ./target/debug/nexa-proto.exe ../../test-vectors/mvp/types/invalid/implicit_lossy_coercion.nx
+../../test-vectors/mvp/types/invalid/implicit_lossy_coercion.nx:2:29: NEXA-TYPE-0002: Implicit conversion from F64 to I64 loses precision
+[exit 1]
+

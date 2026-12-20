@@ -1,0 +1,12 @@
+{
+  "vector_id": "MVP-SYN-VALID-002",
+  "input": "test-vectors/mvp/syntax/valid/operator_precedence.nx",
+  "tier": "MVP",
+  "category": "syntax",
+  "expected_outcome": "ACCEPT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "ast_summary": "module test.precedence; function combine(I64,I64,I64)->I64; tail expression a+(b*-c)"
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

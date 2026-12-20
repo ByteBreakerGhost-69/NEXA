@@ -1,0 +1,13 @@
+{
+  "schema_version": "0.1",
+  "goal": "Build forecast",
+  "inputs": [],
+  "outputs": [],
+  "assumptions": [],
+  "constraints": [],
+  "acceptance": [],
+  "allowed_effects": [
+    "read_project"
+  ],
+  "risk_level": "low"
+}

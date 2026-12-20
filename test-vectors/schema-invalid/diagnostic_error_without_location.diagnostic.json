@@ -1,0 +1,6 @@
+{
+  "code": "NEXA-TYPE-0001",
+  "severity": "error",
+  "message": "Type mismatch",
+  "stage": "type_check"
+}

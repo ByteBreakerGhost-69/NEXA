@@ -1,0 +1,9 @@
+module test.contract_false;
+fn decrement_positive(x: I64) -> I64
+with contract {
+  requires x > 0;
+  ensures result > 0;
+}
+{
+  x - 1
+}

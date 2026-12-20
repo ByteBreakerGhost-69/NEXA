@@ -1,0 +1,12 @@
+{
+  "vector_id": "MVP-SYN-VALID-001",
+  "input": "test-vectors/mvp/syntax/valid/basic_function.nx",
+  "tier": "MVP",
+  "category": "syntax",
+  "expected_outcome": "ACCEPT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "ast_summary": "module test.basic; function add(I64,I64)->I64; tail expression a+b"
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

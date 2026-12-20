@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nexa.invalid/schemas/ir-envelope-0.1.schema.json",
+  "title": "NEXA IR Envelope v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "ir_level",
+    "compiler_version",
+    "target",
+    "nodes"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ir_level": {
+      "enum": [
+        "HIR",
+        "MIR",
+        "BACKEND_IR",
+        "LIR"
+      ]
+    },
+    "compiler_version": {
+      "type": "string"
+    },
+    "target": {
+      "type": "string"
+    },
+    "source_hash": {
+      "type": "string"
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "op",
+          "type"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "source_span": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "start": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "end": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "file",
+              "start",
+              "end"
+            ],
+            "additionalProperties": false
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "numeric_mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "shape": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "ownership": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "provenance": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "contract_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "proof_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "PROVED",
+              "RUNTIME_CHECKED",
+              "TESTED",
+              "ASSUMED",
+              "UNKNOWN",
+              "UNSUPPORTED",
+              "FAILED",
+              null
+            ]
+          },
+          "operands": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "$comment": "Applied by envelope when ir_level is MIR; top-level conditional below enforces required metadata."
+            },
+            "then": {}
+          }
+        ]
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "ir_level": {
+            "const": "MIR"
+          }
+        },
+        "required": [
+          "ir_level"
+        ]
+      },
+      "then": {
+        "properties": {
+          "nodes": {
+            "items": {
+              "required": [
+                "effects",
+                "numeric_mode",
+                "source_span",
+                "unit",
+                "shape",
+                "ownership",
+                "provenance"
+              ],
+              "properties": {
+                "source_span": {
+                  "type": "object"
+                },
+                "numeric_mode": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

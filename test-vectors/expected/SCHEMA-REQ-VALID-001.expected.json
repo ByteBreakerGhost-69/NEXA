@@ -1,0 +1,13 @@
+{
+  "vector_id": "SCHEMA-REQ-VALID-001",
+  "input": "test-vectors/schema-valid/requirement_deferred_valid.requirement.json",
+  "tier": "M0_GATE",
+  "category": "schema_positive",
+  "expected_outcome": "ACCEPT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "schema": "requirement.schema.json",
+    "rule": "DEFERRED scope is permitted"
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

@@ -1,0 +1,13 @@
+{
+  "vector_id": "P2-EXAMPLE-INTENT-001",
+  "input": "examples/preview2/intent_forecast.draft.nx",
+  "tier": "PREVIEW_2",
+  "category": "intent",
+  "expected_outcome": "SCHEMA_VALID_SPEC_ONLY",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "intent_block_not_executable_source": true,
+    "approval_policy": "human_approval"
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

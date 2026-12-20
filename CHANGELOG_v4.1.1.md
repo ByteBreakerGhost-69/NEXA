@@ -1,0 +1,32 @@
+# CHANGELOG v4.1.1 — M0–M2 Specification Corrections
+
+File names and headings keep the v4.1 label. PRD 36, requirement IDs, scopes, and JSON Schemas are unchanged.
+
+## Corrected
+- Expected spans of `MVP-LEX-INVALID-001`, `MVP-NAME-INVALID-001`, `MVP-TYPE-INVALID-001`, and `MVP-SYN-INVALID-001`, which did not match their source files.
+- M0 scope conflict between `CLAUDE.md` and PRDs 21, 22, 35, and 38. PRD 21 section 1.1 is now the only M0 sequence and gate.
+
+## Specified (affects SYN-001, SYN-006, SEM-002, NUM-001, RT-001, DIAG-001, DIAG-002)
+- PRD 02: source-position units and conversion, end-of-input span, `//` comments, keywords, deferred words, longest match, `main`, `max_call_depth`, and blocks without a tail expression.
+- PRD 02: the limited usefulness of `for` under immutable bindings is stated; no language feature was added to change it.
+- `NEXA-ARITH-0001` (integer overflow) and `NEXA-ARITH-0002` (integer division by zero).
+- Six MVP vectors: comments, `if`, `for` with early return, F64 division by zero, integer overflow, and integer division by zero. Sidecar outcome `RUNTIME_ERROR` was added.
+
+## Compatibility
+Grammar v0.1 has no released implementation, so no source migration is needed. Reserved words are now unavailable as identifiers.
+
+## Open decisions
+- Type rules left open by PRDs 02–04 and the missing tree-height limit are listed in `spikes/adr-001-rust/REPORT.md`.
+- ADR-004: I64 division rounding, `%` sign, `%` on F64, and the minimum I64 literal.
+
+## Added by the M0.1 spike
+- `spikes/m0.1-parser/`, `ADR/ADR-002-parser-technology.md`, and fixtures `MVP-SYN-VALID-002` and `MVP-SYN-INVALID-002`.
+
+## Added on acceptance of ADR-002
+- PRD 02: first-error ordering, malformed numeric literals, and unknown type names, with vectors `MVP-SYN-INVALID-003`, `MVP-LEX-INVALID-002`, and `MVP-SYN-INVALID-004`.
+
+## Added on acceptance of ADR-001
+- Rust is the compiler language, with the prototype `spikes/adr-001-rust/` as evidence. `unicode-ident` and `unicode-normalization` are approved for M1.
+
+## Known issues not addressed
+M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `currency_implicit.nx` omits a return type; `NUM-006` is scheduled at M12.
