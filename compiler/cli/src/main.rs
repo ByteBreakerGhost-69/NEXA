@@ -1,7 +1,11 @@
 //! The `nexa` command (PRD 32 section 6).
 
+mod editor;
+mod session;
+mod ui;
+
 use std::ffi::OsString;
-use std::io::{Read, Write};
+use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -13,7 +17,9 @@ use nexa::{
 const HELP: &str = "\
 NEXA compiler and interpreter
 
-Usage: nexa <COMMAND> [OPTIONS] <FILE>...
+Usage:
+  nexa                                 Start an interactive session
+  nexa <COMMAND> [OPTIONS] <FILE>...
 
 Commands:
   run FILE        Run a program and print the value of `main`
@@ -68,15 +74,33 @@ struct Arguments {
 fn main() -> ExitCode {
     // An internal failure is reported as a diagnostic, without a Rust panic message.
     std::panic::set_hook(Box::new(|_| {}));
-    let code = match read_arguments(std::env::args_os().skip(1).collect()) {
+    let words: Vec<_> = std::env::args_os().skip(1).collect();
+    let code = match std::panic::catch_unwind(|| start(words)) {
+        Ok(code) => code,
+        Err(_) => {
+            complain("error: the command failed; this is a defect in NEXA\n");
+            INTERNAL
+        }
+    };
+    ExitCode::from(code)
+}
+
+fn start(words: Vec<OsString>) -> u8 {
+    let interactive = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
+    if words.is_empty() && interactive {
+        return ui::run().unwrap_or_else(|e| {
+            complain(&format!("error: cannot use this terminal: {e}\n"));
+            FILE_ERROR
+        });
+    }
+    match read_arguments(words) {
         Ok(Some(arguments)) => run_all(&arguments),
         Ok(None) => 0,
         Err(message) => {
             complain(&format!("error: {message}\nTry 'nexa help'.\n"));
             USAGE
         }
-    };
-    ExitCode::from(code)
+    }
 }
 
 /// Writes to standard output. A reader that has gone away is not our error.

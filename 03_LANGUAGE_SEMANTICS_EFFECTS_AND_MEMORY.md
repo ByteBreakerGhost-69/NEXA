@@ -46,6 +46,8 @@ Exceeding a limit ends the program with `NEXA-RESOURCE-0001`, with `data.limit` 
 
 Loops and calls are the only ways to repeat work, so the first two limits bound the length of every run.
 
+A host may also stop a run from outside. That is reported as `NEXA-RESOURCE-0001` without `data`, and is the only outcome that depends on timing.
+
 ### 3.2 Outcome of a run (normative)
 A run ends in exactly one of three ways: a value of the return type of `main`, a diagnostic about the program, or `NEXA-INTERNAL-0001` when the compiler itself fails. A failure is never reported as a value, and no partial result accompanies an error.
 

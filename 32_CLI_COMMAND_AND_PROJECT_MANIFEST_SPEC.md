@@ -61,6 +61,16 @@ With several files, the code is that of the first file that failed. Other codes 
 
 Text shown from source files has control and text-direction characters replaced. `fmt` replaces a file in one step and leaves invalid or read-only files unchanged.
 
+### 6.1 Interactive session
+`nexa` without arguments, in a terminal, starts a session. The project owner requested it ahead of M10; EXEC-001 and EXEC-005 stay there.
+
+- An input is an expression, statements, or functions. It is placed in a module with everything defined before, and checked and run by the ordinary compiler. The session adds no language rules.
+- Defining a name again replaces it. Variables are evaluated again for every input, so a value computed from a replaced name changes too. An input with an error changes nothing.
+- Commands start with `/`: `help`, `run`, `check`, `fmt`, `load`, `list`, `type`, `save`, `clear`, and `exit`.
+- Esc or Ctrl+C stops a running program. The normal execution limits apply.
+- `/save` writes the session as a program and never replaces a file. History is kept only until the session ends.
+- The session uses no network and no AI service, and opens only files the user names.
+
 ## V4 requirement additions
 
 | ID | Priority | Requirement | Acceptance evidence |

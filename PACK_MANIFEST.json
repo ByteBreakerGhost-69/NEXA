@@ -64,8 +64,8 @@
   },
   "registered_test_vector_count": 72,
   "schema_count": 10,
-  "markdown_document_count": 74,
-  "content_file_count_excluding_manifest_and_checksums": 258,
+  "markdown_document_count": 75,
+  "content_file_count_excluding_manifest_and_checksums": 259,
   "content_files_excluding_manifest_and_checksums": [
     ".gitattributes",
     ".gitignore",
@@ -125,6 +125,7 @@
     "ADR/ADR-010-gpu-backend.md",
     "ADR/ADR-013-numeric-library.md",
     "ADR/ADR-014-mvp-type-rules.md",
+    "ADR/ADR-015-terminal-library.md",
     "ADR/ADR_TEMPLATE.md",
     "ADR/README.md",
     "CHANGELOG_v4.1.1.md",

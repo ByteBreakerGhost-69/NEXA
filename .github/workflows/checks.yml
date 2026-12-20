@@ -42,7 +42,7 @@ jobs:
       - name: Hash the syntax trees while the network is available
         id: online
         run: |
-          (cd compiler && rustup toolchain install && cargo fetch --locked && cargo build --locked)
+          (cd compiler && rustup toolchain install && cargo fetch --locked && cargo build --locked --workspace)
           echo "hash=$(python3 tools/run_checks.py --ast-hash)" >> "$GITHUB_OUTPUT"
           rm -rf compiler/target
       - name: Run all checks in a namespace without a network

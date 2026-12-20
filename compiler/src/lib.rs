@@ -2,6 +2,8 @@
 //!
 //! Everything here is local and deterministic: no model, network, or file access.
 
+use std::sync::atomic::AtomicBool;
+
 pub mod ast;
 mod check;
 pub mod diagnostic;
@@ -21,7 +23,7 @@ pub use format::format;
 pub use interpret::{VALUE_SCHEMA_VERSION, Value};
 pub use json::string as write_json_string;
 pub use parse::parse;
-pub use report::render;
+pub use report::{printable, render};
 
 pub const GRAMMAR_VERSION: &str = "0.1";
 pub const PARSER_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -79,6 +81,10 @@ pub struct Options<'o> {
     pub grammar_version: &'o str,
     pub limits: Limits,
     pub run_limits: RunLimits,
+    /// The function to run, normally `main`.
+    pub entry: &'o str,
+    /// Lets the host stop a run from another thread.
+    pub cancel: Option<&'o AtomicBool>,
     /// Test harness only: fails on purpose after type checking (`MVP-ICE-001`).
     pub inject_fault: bool,
 }
@@ -89,6 +95,8 @@ impl Default for Options<'_> {
             grammar_version: GRAMMAR_VERSION,
             limits: Limits::default(),
             run_limits: RunLimits::default(),
+            entry: "main",
+            cancel: None,
             inject_fault: false,
         }
     }

@@ -356,3 +356,35 @@ fn running_twice_gives_the_same_outcome() {
     let json = || run(&source).to_json();
     assert_eq!(json(), json());
 }
+
+#[test]
+fn another_thread_can_stop_a_run() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let stop = AtomicBool::new(false);
+    let options = Options {
+        cancel: Some(&stop),
+        run_limits: RunLimits {
+            max_loop_iterations: u64::MAX,
+            ..RunLimits::default()
+        },
+        ..Options::default()
+    };
+    let source = b"module t; fn main() -> Unit { for i in 0..9223372036854775807 { } }";
+    let d = std::thread::scope(|scope| {
+        let run = scope.spawn(|| execute(source, &options));
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        stop.store(true, Ordering::Relaxed);
+        run.join().unwrap().unwrap_err()
+    });
+    assert_eq!((d.code, d.limit), (Code::ResourceLimit, None));
+}
+
+#[test]
+fn the_host_can_choose_the_function_to_run() {
+    let options = Options {
+        entry: "other",
+        ..Options::default()
+    };
+    let source = b"module t; fn main() -> I64 { 1 } fn other() -> I64 { 2 }";
+    assert_eq!(execute(source, &options), Ok(Value::I64(2)));
+}

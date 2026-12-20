@@ -5,7 +5,7 @@ Parses, type-checks, formats, and runs single-module programs in grammar v0.1 (P
 ## Install
 
 ```
-cargo install --path compiler --locked
+cargo install --path compiler/cli --locked
 ```
 
 Run this from the repository root, and again after a change to the compiler.
@@ -13,6 +13,7 @@ Run this from the repository root, and again after a change to the compiler.
 ## Use
 
 ```
+nexa                                    start an interactive session
 nexa run examples/mvp/arithmetic.nx     print the value of main
 nexa check examples/mvp/arithmetic.nx   look for errors without running
 nexa fmt program.nx                     rewrite the file in the standard style
@@ -32,5 +33,5 @@ python tools/run_checks.py
 A longer fuzz run, in PowerShell:
 
 ```
-$env:NEXA_FUZZ_ITERATIONS = 1000000; $env:NEXA_FUZZ_SEED = 2; cargo test --release --test fuzz --test oracle
+$env:NEXA_FUZZ_ITERATIONS = 1000000; $env:NEXA_FUZZ_SEED = 2; cargo test --release -p nexa --test fuzz --test oracle
 ```

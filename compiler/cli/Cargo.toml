@@ -1,0 +1,19 @@
+[package]
+name = "nexa-cli"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "The nexa command"
+publish = false
+
+[[bin]]
+name = "nexa"
+path = "src/main.rs"
+
+[dependencies]
+nexa = { path = ".." }
+# Terminal input and output only; the compiler itself does not use it (ADR-015).
+crossterm = { version = "0.29.0", default-features = false, features = ["bracketed-paste", "events", "windows"] }
+
+[lints.rust]
+unsafe_code = "forbid"

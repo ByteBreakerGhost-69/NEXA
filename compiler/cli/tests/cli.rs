@@ -255,7 +255,7 @@ fn wrong_usage_is_explained() {
     for arguments in [&[][..], &["help"], &["--help"], &["run", "--help"]] {
         let o = nexa(arguments);
         assert!(
-            o.code == 0 && o.out.contains("Usage: nexa"),
+            o.code == 0 && o.out.contains("Usage:\n  nexa "),
             "{arguments:?}"
         );
     }

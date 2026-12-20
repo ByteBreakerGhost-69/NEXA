@@ -2,14 +2,15 @@
 //! PRD 03 defines. Backends are tested against it.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::RunLimits;
 use crate::diagnostic::{Code, Diagnostic, ExceededLimit, Location, Span, Stage};
 use crate::hir::{
     Arithmetic, Block, Comparison, Expr, ExprKind, Function, FunctionId, Logic, Program, Statement,
     StatementKind, Type,
 };
 use crate::json;
+use crate::{Options, RunLimits};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -51,25 +52,27 @@ enum Stop {
 type Evaluation<T> = Result<T, Stop>;
 
 /// Finds the entry point and runs it.
-pub(crate) fn run(program: &Program, limits: &RunLimits) -> Result<Value, Box<Diagnostic>> {
-    let Some(main) = program.functions.iter().find(|f| f.name == "main") else {
+pub(crate) fn run(program: &Program, options: &Options) -> Result<Value, Box<Diagnostic>> {
+    let entry = options.entry;
+    let Some(main) = program.functions.iter().find(|f| f.name == entry) else {
         return Err(Box::new(Diagnostic {
             code: Code::UnknownName,
             stage: Stage::Run,
-            message: "The module has no function 'main' to run".to_string(),
+            message: format!("The module has no function '{entry}' to run"),
             location: Location::Unavailable("The missing function has no place in the source"),
             related: Vec::new(),
             limit: None,
         }));
     };
     if main.parameter_count > 0 {
-        let message = "'main' must not have parameters";
+        let message = format!("'{entry}' must not have parameters");
         let code = Code::TypeMismatch;
         return Err(Diagnostic::new(code, Stage::Run, message, main.name_span).into());
     }
     let mut interpreter = Interpreter {
         program,
-        limits,
+        limits: &options.run_limits,
+        cancel: options.cancel,
         locals: Vec::new(),
         base: 0,
         call_depth: 0,
@@ -88,6 +91,7 @@ pub(crate) fn run(program: &Program, limits: &RunLimits) -> Result<Value, Box<Di
 struct Interpreter<'p> {
     program: &'p Program,
     limits: &'p RunLimits,
+    cancel: Option<&'p AtomicBool>,
     /// The variables of all functions in progress, innermost last.
     locals: Vec<Value>,
     /// Where the variables of the current function start.
@@ -123,6 +127,17 @@ impl Interpreter<'_> {
         match result {
             Err(Stop::Return(value)) => Ok(value),
             result => result,
+        }
+    }
+
+    /// Loops and calls are the only ways to repeat work, so checking there is enough.
+    fn check_cancelled(&self, span: Span) -> Evaluation<()> {
+        match self.cancel {
+            Some(flag) if flag.load(Ordering::Relaxed) => {
+                let message = "The run was stopped from outside the program";
+                Err(error(Code::ResourceLimit, message, span))
+            }
+            _ => Ok(()),
         }
     }
 
@@ -194,6 +209,7 @@ impl Interpreter<'_> {
             if self.iterations >= max {
                 return Err(exceeded("max_loop_iterations", max, statement.node.span));
             }
+            self.check_cancelled(statement.node.span)?;
             self.iterations += 1;
             self.locals[self.base + variable.0 as usize] = Value::I64(i);
             self.block(body)?;
@@ -280,6 +296,7 @@ impl Interpreter<'_> {
         let program = self.program;
         let callee = &program.functions[id.0 as usize];
         self.check_variables(callee, span)?;
+        self.check_cancelled(span)?;
         self.calls += 1;
         self.call_depth += 1;
         let result = self.function(callee, values);

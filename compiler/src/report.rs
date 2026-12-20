@@ -65,7 +65,7 @@ fn excerpt(out: &mut String, file: &str, source: &[u8], span: Span) {
 
 /// Replaces characters that could move the cursor, recolor the terminal, or
 /// reorder text. Source files are untrusted (PRD 39).
-fn printable(text: &str) -> String {
+pub fn printable(text: &str) -> String {
     let replace = |c: char| match c {
         '\t' => ' ',
         '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' => '\u{fffd}',

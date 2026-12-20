@@ -20,5 +20,6 @@ Do not use superseded legacy IDs from `ID_MIGRATION_MAP_v4.1.md` in new decision
 | 012 | Project name | Not written | Before any release under the name |
 | 013 | Linear-algebra library | Deferred; BLAS/LAPACK as direction | Before M4 |
 | 014 | Type and scope rules of the MVP | Strict rules | — |
+| 015 | Terminal library for the interactive session | `crossterm`, in the command only | — |
 
 Each ADR states whether it is proposed or accepted. Accepting a deferral accepts the delay and its due date, not a technology.

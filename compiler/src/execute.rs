@@ -61,7 +61,7 @@ fn stages(source: &[u8], options: &Options) -> Result<Value> {
         assert_invariants(&program, options.inject_fault);
         Ok(())
     })?;
-    guard(Stage::Run, || interpret::run(&program, &options.run_limits))
+    guard(Stage::Run, || interpret::run(&program, options))
 }
 
 fn guard<T>(stage: Stage, work: impl FnOnce() -> Result<T>) -> Result<T> {
