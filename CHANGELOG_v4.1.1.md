@@ -42,5 +42,8 @@ Grammar v0.1 has no released implementation, so no source migration is needed. R
 - Deterministic fuzz tests in `compiler/tests/fuzz.rs`.
 - `M1_EXIT_RECORD.md`.
 
+## Added in M0.2
+- `spikes/m0.2-backend/`, comparing Cranelift and LLVM, and the proposed `ADR/ADR-005-code-generation-backend.md`.
+
 ## Known issues not addressed
 M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `currency_implicit.nx` omits a return type; `NUM-006` is scheduled at M12.

@@ -1,7 +1,7 @@
 # M1 Exit Record — Lexer, Parser, Formatter
 
 **Date:** 2026-12-20. **Tested commit:** `96a79f41e846994dead9dba0ef84c19e81447f1b`.
-**Status:** exit criteria met, with one evidence gap for the project owner to accept or close (SYN-008 below).
+**Status:** accepted by the project owner on 2026-12-20, including the SYN-008 evidence gap described below.
 
 ## Exit criteria
 | Criterion | Source | Result |

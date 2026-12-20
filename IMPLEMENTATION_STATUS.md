@@ -2,7 +2,7 @@
 
 Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not listed are `NOT_STARTED`.
 
-**M1:** implemented; see `M1_EXIT_RECORD.md`, which awaits the project owner's acceptance. **Next:** M0.2, backend comparison; M2 may not start before M0 exits.
+**M1:** exited on 2026-12-20; see `M1_EXIT_RECORD.md`. **M0.2:** done; ADR-005 awaits the project owner's decision. **Next:** M0.3, remaining decisions. M2 may not start before M0 exits.
 
 | Requirement ID | Implementation status | Verification/evidence status | Source files | Test/evidence references | Command execution | Last checked | Notes/limitations |
 |---|---|---|---|---|---|---|---|
@@ -17,6 +17,7 @@ Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not list
 | DIAG-002 | IMPLEMENTED | TESTED | `compiler/src/diagnostic.rs` | `tools/schema_check.py` | RUN | 2026-12-20 | The type system allows exactly one of span and reason. |
 | FR-C-004 | IMPLEMENTED | TESTED | `compiler/src/diagnostic.rs` | `tools/schema_check.py` | RUN | 2026-12-20 | Same evidence as DIAG-002. |
 | FR-C-005 | IMPLEMENTED | TESTED | `compiler/src/parse.rs` | `each_limit_allows_its_value_and_rejects_one_more`, `default_limits_protect_a_small_stack` | RUN | 2026-12-20 | — |
+| BACK-001 | IMPLEMENTED | TESTED | `spikes/m0.2-backend/` | `spikes/m0.2-backend/REPORT.md` | RUN | 2026-12-20 | M0 requirement: an evaluation of two backends, not a compiler backend. |
 
 ## Commands
 From `compiler/`: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`.

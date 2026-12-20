@@ -1,0 +1,15 @@
+[package]
+name = "nexa-backend-spike"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[dependencies]
+nexa = { path = "../../compiler" }
+cranelift = "0.138.2"
+cranelift-module = "0.138.2"
+cranelift-object = "0.138.2"
+
+[lints.rust]
+unsafe_code = "forbid"

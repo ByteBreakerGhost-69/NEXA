@@ -1,0 +1,41 @@
+$ rustc --version
+rustc 1.100.1 (20ddd0171 2026-11-25)
+
+$ cargo run --release
+MVP execution vectors matching on both backends: 7
+
+Semantic edge cases, same result on Cranelift, LLVM -O0, and LLVM -O2:
+  ok  minimum / -1 overflows
+  ok  minimum % -1 is 0
+  ok  % by zero
+  ok  negating minimum overflows
+  ok  product overflow
+  ok  unused overflow is still reported
+  ok  first error wins, left to right
+  ok  and, or stop early
+  ok  NaN is not equal to itself
+  ok  negative zero is kept
+  ok  float sums are not reordered
+
+Object files of two builds of one source:
+  Cranelift: identical
+  LLVM -O2: identical
+
+Run time in ms, best of 3:
+  program                  Cranelift  LLVM -O2
+  calls: fib(35)                53.3      49.6
+  checked integer loops        161.6      57.5
+  F64 arithmetic               111.6     113.8
+
+Compile time in ms, source tree to object file, median of 5:
+  functions  Cranelift  LLVM -O0  LLVM -O2
+          1        0.9      76.2      91.6
+        300      131.7     602.5    1888.3
+
+Distinct source places kept on the 300-function program:
+  Cranelift: 1800 of 2100 reach machine code
+  LLVM: 2098 of 2401 remain in the IR after -O2
+  LLVM: 5662 of 12300 instructions keep custom metadata after -O2
+
+       3000     1524.5   11438.9   25043.1
+[exit 0]
