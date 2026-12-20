@@ -16,7 +16,7 @@ File names and headings keep the v4.1 label. PRD 36, requirement IDs, scopes, an
 Grammar v0.1 has no released implementation, so no source migration is needed. Reserved words are now unavailable as identifiers.
 
 ## Open decisions
-- Type rules left open by PRDs 02–04 and the missing tree-height limit are listed in `spikes/adr-001-rust/REPORT.md`.
+- Type rules left open by PRDs 02–04 are listed in `spikes/adr-001-rust/REPORT.md`.
 - ADR-004: I64 division rounding, `%` sign, `%` on F64, and the minimum I64 literal.
 
 ## Added by the M0.1 spike
@@ -27,6 +27,11 @@ Grammar v0.1 has no released implementation, so no source migration is needed. R
 
 ## Added on acceptance of ADR-001
 - Rust is the compiler language, with the prototype `spikes/adr-001-rust/` as evidence. `unicode-ident` and `unicode-normalization` are approved for M1.
+
+## Added in M1 slice 1
+- PRD 02 section 5.2: named resource limits, including `max_tree_height`.
+- PRD 02 section 5.1: spans for unterminated strings and invalid escapes.
+- `IMPLEMENTATION_STATUS.md`, `compiler/`, and `tools/`. The JSON Schema fixtures are now checked by `tools/schema_check.py`.
 
 ## Known issues not addressed
 M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `currency_implicit.nx` omits a return type; `NUM-006` is scheduled at M12.

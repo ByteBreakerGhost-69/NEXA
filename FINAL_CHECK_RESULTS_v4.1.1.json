@@ -11,7 +11,7 @@
   "m0_1_spike_tests": "RUN, 9/9 passed; see spikes/m0.1-parser/REPORT.md",
   "adr_001_rust_prototype_tests": "RUN, 8/8 passed; see spikes/adr-001-rust/REPORT.md",
   "mvp_resource_and_internal_fault_vectors": "NOT RUN",
-  "json_schema_validation": "NOT RUN (schemas unchanged since v4.1)",
-  "nexa_compiler_execution": "NOT RUN (compiler is not part of the specification pack)",
-  "note": "The throwaway interpreter is not part of this pack and is not implementation evidence. FINAL_CHECK_RESULTS_v4.1.json describes v4.1 only."
+  "json_schema_validation": "RUN: tools/schema_check.py, 11 fixtures and 8 compiler diagnostics behave as expected",
+  "note": "The throwaway interpreter is not part of this pack and is not implementation evidence. FINAL_CHECK_RESULTS_v4.1.json describes v4.1 only.",
+  "m1_status": "See IMPLEMENTATION_STATUS.md"
 }

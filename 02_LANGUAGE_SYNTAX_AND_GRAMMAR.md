@@ -125,14 +125,27 @@ A contract is part of the same function declaration, not a free-standing declara
 **Input:** UTF-8 bytes, canonical relative file path, grammar version, release tier, and host resource limits.  
 **Output:** AST, diagnostics, parser version, grammar version, source spans, and stable node IDs.  
 **Failure cases:** invalid UTF-8, invalid token, unexpected token, missing terminator, missing brace, duplicate declaration, nesting/file/token/time budget exceeded, unsupported grammar version.  
-**Resource limits:** file bytes, token count, nesting depth, parse time, and AST node count. Limit values are host configuration and must be recorded in diagnostics.
+**Resource limits:** file bytes, token count, nesting depth, syntax-tree height, parse time, and AST node count. Limit values are host configuration and must be recorded in diagnostics (section 5.2).
 
 ### 5.1 Source positions (normative)
 - `primary_span.start` and `primary_span.end` in diagnostics are zero-based UTF-8 byte offsets into the original file, half-open `[start,end)`.
 - `line` and `column` in expected sidecars are one-based; `column` counts Unicode scalar values from the line start, a tab counts as one, and `end_column` is exclusive. LF ends a line; CR in a CRLF pair belongs to the line ending.
 - A conformance harness converts byte offsets to line/column using the source bytes before comparing.
 - Parsing stops at the first lexical, deferred-feature, or parse error in source order, and reports only that error. A lexical error later in the file does not mask an earlier parse error.
+- An unterminated string literal spans from its opening quote to the end of the line or file. An invalid escape spans the backslash and the character after it.
 - For an unexpected token, the span is that token. When input ends before a required token, the span is zero-width, immediately after the last non-trivia token.
+
+### 5.2 Resource limits (normative)
+Exceeding a limit returns `NEXA-RESOURCE-0001` with `data.limit` and `data.configured_value`.
+
+| Limit | Counts |
+|---|---|
+| `max_source_bytes` | Bytes in the source file. |
+| `max_tokens` | Tokens, excluding comments and end of input. |
+| `max_nesting_depth` | Open blocks, parenthesized expressions, `if` conditions, and call arguments. |
+| `max_tree_height` | Height of the syntax tree. A chain such as `a + a + a` is tall without being nested, so this limit is needed in addition to nesting depth. |
+| `max_ast_nodes` | Syntax-tree nodes. |
+| `max_parse_time_ms` | Elapsed time. Off by default: it makes the outcome depend on the machine, while the other limits bound the work deterministically. |
 
 ## 6. Formatter contract
 The formatter operates only on syntactically valid source of a supported grammar version. It must preserve all comments in order: a comment on the same line as a preceding token stays attached to that token; any other comment attaches to the next token, or to the end of the file. It must preserve AST meaning, and be idempotent. Formatting invalid or unsupported syntax returns a structured result without writing a partial replacement.

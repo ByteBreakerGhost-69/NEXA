@@ -64,8 +64,8 @@
   },
   "registered_test_vector_count": 40,
   "schema_count": 6,
-  "markdown_document_count": 60,
-  "content_file_count_excluding_manifest_and_checksums": 166,
+  "markdown_document_count": 61,
+  "content_file_count_excluding_manifest_and_checksums": 167,
   "content_files_excluding_manifest_and_checksums": [
     ".gitattributes",
     ".gitignore",
@@ -126,6 +126,7 @@
     "FINAL_CHECK_RESULTS_v4.1.1.json",
     "FINAL_CHECK_RESULTS_v4.1.json",
     "ID_MIGRATION_MAP_v4.1.md",
+    "IMPLEMENTATION_STATUS.md",
     "IMPLEMENTATION_STATUS_TEMPLATE.md",
     "README.md",
     "REQUIREMENTS_TRACEABILITY.md",

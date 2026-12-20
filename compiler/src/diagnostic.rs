@@ -1,0 +1,145 @@
+//! Structured diagnostics, serialized as `schemas/diagnostic.schema.json` describes.
+
+use crate::json;
+
+/// Byte offsets into the source, half-open (PRD 02 section 5.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Span {
+    pub start: usize,
+    pub end: usize,
+}
+
+/// Codes emitted by the front end. Meanings are fixed in `DIAGNOSTIC_REGISTRY.md`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Code {
+    InvalidToken,
+    Parse,
+    DuplicateDeclaration,
+    UnsupportedFeature,
+    ResourceLimit,
+}
+
+impl Code {
+    pub const ALL: [Code; 5] = [
+        Code::InvalidToken,
+        Code::Parse,
+        Code::DuplicateDeclaration,
+        Code::UnsupportedFeature,
+        Code::ResourceLimit,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Code::InvalidToken => "NEXA-LEX-0001",
+            Code::Parse => "NEXA-PARSE-0001",
+            Code::DuplicateDeclaration => "NEXA-DECL-0001",
+            Code::UnsupportedFeature => "NEXA-FEATURE-0001",
+            Code::ResourceLimit => "NEXA-RESOURCE-0001",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    Configuration,
+    Lex,
+    Parse,
+    NameResolution,
+}
+
+impl Stage {
+    fn as_str(self) -> &'static str {
+        match self {
+            Stage::Configuration => "configuration",
+            Stage::Lex => "lex",
+            Stage::Parse => "parse",
+            Stage::NameResolution => "name_resolution",
+        }
+    }
+}
+
+/// A source span, or the reason there is none (DIAG-002). Never both, never neither.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Location {
+    Span(Span),
+    Unavailable(&'static str),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ExceededLimit {
+    pub name: &'static str,
+    pub configured: u64,
+}
+
+/// An error. The front end emits no warnings yet, so there is no severity field.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Diagnostic {
+    pub code: Code,
+    pub stage: Stage,
+    pub message: String,
+    pub location: Location,
+    pub related: Vec<(Span, &'static str)>,
+    pub limit: Option<ExceededLimit>,
+}
+
+impl Diagnostic {
+    pub(crate) fn new(code: Code, stage: Stage, message: impl Into<String>, span: Span) -> Self {
+        Diagnostic {
+            code,
+            stage,
+            message: message.into(),
+            location: Location::Span(span),
+            related: Vec::new(),
+            limit: None,
+        }
+    }
+
+    /// `file` is the canonical relative path to report.
+    pub fn to_json(&self, file: &str) -> String {
+        let span = |out: &mut String, span: Span| {
+            out.push_str("{\"file\":");
+            json::string(out, file);
+            json::push(
+                out,
+                format_args!(",\"start\":{},\"end\":{}}}", span.start, span.end),
+            );
+        };
+        let mut out = format!(
+            "{{\"code\":\"{}\",\"severity\":\"error\",\"stage\":\"{}\",\"message\":",
+            self.code.as_str(),
+            self.stage.as_str()
+        );
+        json::string(&mut out, &self.message);
+        match self.location {
+            Location::Span(primary) => {
+                out.push_str(",\"primary_span\":");
+                span(&mut out, primary);
+            }
+            Location::Unavailable(reason) => {
+                out.push_str(",\"no_location_reason\":");
+                json::string(&mut out, reason);
+            }
+        }
+        if !self.related.is_empty() {
+            out.push_str(",\"related\":");
+            json::array(&mut out, &self.related, |out, (at, message)| {
+                out.push_str("{\"message\":");
+                json::string(out, message);
+                out.push_str(",\"span\":");
+                span(out, *at);
+                out.push('}');
+            });
+        }
+        if let Some(limit) = self.limit {
+            json::push(
+                &mut out,
+                format_args!(
+                    ",\"data\":{{\"limit\":\"{}\",\"configured_value\":{}}}",
+                    limit.name, limit.configured
+                ),
+            );
+        }
+        out.push('}');
+        out
+    }
+}

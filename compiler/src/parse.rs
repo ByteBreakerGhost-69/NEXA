@@ -1,0 +1,498 @@
+//! Recursive-descent parser for grammar v0.1 (ADR-002).
+
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+use unicode_normalization::UnicodeNormalization;
+
+use crate::ast::{
+    Block, Expr, ExprKind, Function, Import, Item, Module, Name, Node, Parameter, Statement,
+    StatementKind, Type, TypeName,
+};
+use crate::diagnostic::{Code, Diagnostic, ExceededLimit, Location, Span, Stage};
+use crate::lex::{Kind, Lexer, Token};
+use crate::{GRAMMAR_VERSION, Limits, Options};
+
+type Result<T> = std::result::Result<T, Box<Diagnostic>>;
+
+/// Parses one module. Returns a complete tree or the first error, never both, so
+/// rejected source cannot reach a later stage (SYN-004).
+pub fn parse<'a>(source: &'a [u8], options: &Options) -> Result<Module<'a>> {
+    if options.grammar_version != GRAMMAR_VERSION {
+        return Err(Box::new(Diagnostic {
+            code: Code::UnsupportedFeature,
+            stage: Stage::Configuration,
+            message: format!("Unsupported grammar version '{}'", options.grammar_version),
+            location: Location::Unavailable("The grammar version is configured outside the source"),
+            related: Vec::new(),
+            limit: None,
+        }));
+    }
+    let limits = options.limits;
+    if source.len() > limits.max_source_bytes {
+        let end = limits.max_source_bytes;
+        let span = Span { start: end, end };
+        return Err(exceeded("max_source_bytes", end as u64, span));
+    }
+    let start = Token {
+        kind: Kind::End,
+        text: "",
+        span: Span { start: 0, end: 0 },
+    };
+    let mut parser = Parser {
+        lexer: Lexer::new(source),
+        current: start,
+        last_end: 0,
+        limits,
+        started: Instant::now(),
+        tokens: 0,
+        nodes: 0,
+        depth: 0,
+    };
+    parser.advance()?;
+    let module = parser.module()?;
+    reject_duplicate_functions(&module)?;
+    Ok(module)
+}
+
+fn exceeded(name: &'static str, configured: u64, span: Span) -> Box<Diagnostic> {
+    let message = format!("Source exceeds {name} = {configured}");
+    let mut d = Diagnostic::new(Code::ResourceLimit, Stage::Parse, message, span);
+    d.limit = Some(ExceededLimit { name, configured });
+    Box::new(d)
+}
+
+fn reject_duplicate_functions(module: &Module) -> Result<()> {
+    let mut first = HashMap::new();
+    for item in &module.items {
+        let Item::Function(Function { name, .. }) = item else {
+            continue;
+        };
+        if let Some(earlier) = first.insert(&name.text, name.span) {
+            let message = format!("Function '{}' is already declared", shorten(&name.text));
+            let code = Code::DuplicateDeclaration;
+            let mut d = Diagnostic::new(code, Stage::NameResolution, message, name.span);
+            d.related.push((earlier, "First declaration"));
+            return Err(Box::new(d));
+        }
+    }
+    Ok(())
+}
+
+/// Keeps messages bounded when source contains very long tokens.
+fn shorten(text: &str) -> Cow<'_, str> {
+    match text.char_indices().nth(40) {
+        Some((end, _)) => Cow::Owned(format!("{}...", &text[..end])),
+        None => Cow::Borrowed(text),
+    }
+}
+
+struct Parser<'a> {
+    lexer: Lexer<'a>,
+    current: Token<'a>,
+    /// End of the last consumed token.
+    last_end: usize,
+    limits: Limits,
+    started: Instant,
+    tokens: usize,
+    nodes: usize,
+    depth: usize,
+}
+
+const COMPARISON: u8 = 3;
+
+fn precedence(operator: &str) -> Option<u8> {
+    Some(match operator {
+        "or" => 1,
+        "and" => 2,
+        "==" | "!=" | "<" | "<=" | ">" | ">=" => COMPARISON,
+        "+" | "-" => 4,
+        "*" | "/" | "%" => 5,
+        _ => return None,
+    })
+}
+
+impl<'a> Parser<'a> {
+    fn at(&self, text: &str) -> bool {
+        self.current.kind == Kind::Fixed && self.current.text == text
+    }
+
+    fn fail<T>(&self, expected: &str) -> Result<T> {
+        let (found, span) = if self.current.kind == Kind::End {
+            let end = self.last_end;
+            ("end of input".to_string(), Span { start: end, end })
+        } else {
+            let text = shorten(self.current.text);
+            (format!("'{text}'"), self.current.span)
+        };
+        let message = format!("Expected {expected}, found {found}");
+        Err(Diagnostic::new(Code::Parse, Stage::Parse, message, span).into())
+    }
+
+    fn advance(&mut self) -> Result<Token<'a>> {
+        let token = self.current;
+        self.last_end = token.span.end;
+        self.current = self.lexer.next_token()?;
+        if self.current.kind != Kind::End {
+            self.tokens += 1;
+        }
+        let Limits {
+            max_tokens,
+            max_parse_time_ms,
+            ..
+        } = self.limits;
+        if self.tokens > max_tokens {
+            return Err(exceeded("max_tokens", max_tokens as u64, self.current.span));
+        }
+        if let Some(ms) = max_parse_time_ms
+            && self.started.elapsed() >= Duration::from_millis(ms)
+        {
+            return Err(exceeded("max_parse_time_ms", ms, self.current.span));
+        }
+        Ok(token)
+    }
+
+    fn take(&mut self, text: &str) -> Result<Token<'a>> {
+        if self.at(text) {
+            self.advance()
+        } else {
+            self.fail(&format!("'{text}'"))
+        }
+    }
+
+    fn accept(&mut self, text: &str) -> Result<bool> {
+        let found = self.at(text);
+        if found {
+            self.advance()?;
+        }
+        Ok(found)
+    }
+
+    /// Creates a node from `start` to the last consumed token.
+    fn node(&mut self, start: usize) -> Result<Node> {
+        let end = self.last_end;
+        let span = Span { start, end };
+        let max = self.limits.max_ast_nodes;
+        let id = u32::try_from(self.nodes).ok().filter(|_| self.nodes < max);
+        let Some(id) = id else {
+            return Err(exceeded("max_ast_nodes", max as u64, span));
+        };
+        self.nodes += 1;
+        Ok(Node { id, span })
+    }
+
+    fn nested<T>(&mut self, parse: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        let max = self.limits.max_nesting_depth;
+        if self.depth >= max {
+            let span = self.current.span;
+            return Err(exceeded("max_nesting_depth", max as u64, span));
+        }
+        self.depth += 1;
+        let result = parse(self);
+        self.depth -= 1;
+        result
+    }
+
+    fn expr(&mut self, start: usize, kind: ExprKind<'a>) -> Result<Box<Expr<'a>>> {
+        let height = 1 + match &kind {
+            ExprKind::Integer(_)
+            | ExprKind::Float(_)
+            | ExprKind::Boolean(_)
+            | ExprKind::String(_)
+            | ExprKind::Name(_) => 0,
+            ExprKind::Call(_, arguments) => arguments.iter().map(|a| a.height).max().unwrap_or(0),
+            ExprKind::Unary(_, operand) => operand.height,
+            ExprKind::Binary(_, left, right) => left.height.max(right.height),
+            ExprKind::If(condition, then_block, else_block) => condition
+                .height
+                .max(then_block.height)
+                .max(else_block.height),
+        };
+        let node = self.node(start)?;
+        self.check_height(height, node.span)?;
+        Ok(Box::new(Expr { node, kind, height }))
+    }
+
+    fn check_height(&self, height: usize, span: Span) -> Result<()> {
+        let max = self.limits.max_tree_height;
+        if height > max {
+            return Err(exceeded("max_tree_height", max as u64, span));
+        }
+        Ok(())
+    }
+
+    fn name(&mut self) -> Result<Name<'a>> {
+        if self.current.kind != Kind::Identifier {
+            return self.fail("identifier");
+        }
+        let Token { text, span, .. } = self.advance()?;
+        let text = if text.is_ascii() {
+            Cow::Borrowed(text)
+        } else {
+            Cow::Owned(text.nfc().collect())
+        };
+        Ok(Name { text, span })
+    }
+
+    fn path(&mut self) -> Result<Vec<Name<'a>>> {
+        let mut parts = vec![self.name()?];
+        while self.accept(".")? {
+            parts.push(self.name()?);
+        }
+        Ok(parts)
+    }
+
+    fn type_name(&mut self) -> Result<TypeName> {
+        const TYPES: [Type; 5] = [Type::Bool, Type::I64, Type::F64, Type::String, Type::Unit];
+        let Some(kind) = TYPES.into_iter().find(|t| self.at(t.as_str())) else {
+            return self.fail("type name");
+        };
+        let span = self.advance()?.span;
+        Ok(TypeName { kind, span })
+    }
+
+    fn module(mut self) -> Result<Module<'a>> {
+        let start = self.take("module")?.span.start;
+        let path = self.path()?;
+        self.take(";")?;
+        let mut items = Vec::new();
+        while self.current.kind != Kind::End {
+            items.push(if self.at("use") {
+                Item::Import(self.import()?)
+            } else if self.at("fn") {
+                Item::Function(self.function()?)
+            } else {
+                return self.fail("'use' or 'fn'");
+            });
+        }
+        Ok(Module {
+            node: self.node(start)?,
+            path,
+            items,
+            comments: self.lexer.comments,
+        })
+    }
+
+    fn import(&mut self) -> Result<Import<'a>> {
+        let start = self.take("use")?.span.start;
+        let path = self.path()?;
+        let alias = match self.accept("as")? {
+            true => Some(self.name()?),
+            false => None,
+        };
+        self.take(";")?;
+        let node = self.node(start)?;
+        Ok(Import { node, path, alias })
+    }
+
+    fn function(&mut self) -> Result<Function<'a>> {
+        let start = self.take("fn")?.span.start;
+        let name = self.name()?;
+        let parameters = self.list(|p| {
+            let name = p.name()?;
+            p.take(":")?;
+            let type_name = p.type_name()?;
+            let node = p.node(name.span.start)?;
+            Ok(Parameter {
+                node,
+                name,
+                type_name,
+            })
+        })?;
+        self.take("->")?;
+        let return_type = self.type_name()?;
+        let body = self.block()?;
+        Ok(Function {
+            node: self.node(start)?,
+            name,
+            parameters,
+            return_type,
+            body,
+        })
+    }
+
+    /// A parenthesized, comma-separated list without a trailing comma.
+    fn list<T>(&mut self, mut item: impl FnMut(&mut Self) -> Result<T>) -> Result<Vec<T>> {
+        self.take("(")?;
+        let mut items = Vec::new();
+        if !self.at(")") {
+            items.push(item(self)?);
+            while self.accept(",")? {
+                items.push(item(self)?);
+            }
+            if !self.at(")") {
+                return self.fail("',' or ')'");
+            }
+        }
+        self.take(")")?;
+        Ok(items)
+    }
+
+    fn block(&mut self) -> Result<Box<Block<'a>>> {
+        self.nested(Self::block_contents)
+    }
+
+    fn block_contents(&mut self) -> Result<Box<Block<'a>>> {
+        let start = self.take("{")?.span.start;
+        let (mut statements, mut tail, mut height) = (Vec::new(), None, 0);
+        while !self.at("}") {
+            let start = self.current.span.start;
+            let (kind, statement_height) = if self.at("let") {
+                self.let_statement()?
+            } else if self.at("return") {
+                self.return_statement()?
+            } else if self.at("for") {
+                self.for_statement()?
+            } else {
+                let value = self.expression(1)?;
+                height = height.max(value.height);
+                if self.at("}") {
+                    tail = Some(value);
+                    break;
+                }
+                if !self.at(";") {
+                    return self.fail("';' or '}'");
+                }
+                self.advance()?;
+                (StatementKind::Expression(value), 0)
+            };
+            height = height.max(statement_height);
+            let node = self.node(start)?;
+            statements.push(Statement { node, kind });
+        }
+        self.take("}")?;
+        Ok(Box::new(Block {
+            node: self.node(start)?,
+            statements,
+            tail,
+            height,
+        }))
+    }
+
+    fn let_statement(&mut self) -> Result<(StatementKind<'a>, usize)> {
+        self.take("let")?;
+        let name = self.name()?;
+        let annotation = match self.accept(":")? {
+            true => Some(self.type_name()?),
+            false => None,
+        };
+        self.take("=")?;
+        let value = self.expression(1)?;
+        self.take(";")?;
+        let height = value.height;
+        let kind = StatementKind::Let {
+            name,
+            annotation,
+            value,
+        };
+        Ok((kind, height))
+    }
+
+    fn return_statement(&mut self) -> Result<(StatementKind<'a>, usize)> {
+        self.take("return")?;
+        let value = match self.at(";") {
+            true => None,
+            false => Some(self.expression(1)?),
+        };
+        self.take(";")?;
+        let height = value.as_ref().map_or(0, |v| v.height);
+        Ok((StatementKind::Return(value), height))
+    }
+
+    fn for_statement(&mut self) -> Result<(StatementKind<'a>, usize)> {
+        let keyword = self.take("for")?;
+        let variable = self.name()?;
+        self.take("in")?;
+        let start = self.expression(1)?;
+        self.take("..")?;
+        let end = self.expression(1)?;
+        let body = self.block()?;
+        let height = start.height.max(end.height).max(body.height + 1);
+        self.check_height(height, keyword.span)?;
+        let kind = StatementKind::For {
+            variable,
+            start,
+            end,
+            body,
+        };
+        Ok((kind, height))
+    }
+
+    /// Precedence climbing over the five binary levels of grammar v0.1.
+    fn expression(&mut self, minimum: u8) -> Result<Box<Expr<'a>>> {
+        let mut left = self.unary()?;
+        let mut after_comparison = false;
+        while self.current.kind == Kind::Fixed {
+            let Some(level) = precedence(self.current.text).filter(|l| *l >= minimum) else {
+                break;
+            };
+            if level == COMPARISON && after_comparison {
+                return self.fail("end of comparison");
+            }
+            after_comparison = level == COMPARISON;
+            let operator = self.advance()?.text;
+            let right = self.expression(level + 1)?;
+            let start = left.node.span.start;
+            let kind = ExprKind::Binary(operator, left, right);
+            left = self.expr(start, kind)?;
+        }
+        Ok(left)
+    }
+
+    fn unary(&mut self) -> Result<Box<Expr<'a>>> {
+        if !self.at("-") && !self.at("not") {
+            return self.primary();
+        }
+        let operator = self.advance()?;
+        let operand = self.primary()?;
+        let kind = ExprKind::Unary(operator.text, operand);
+        self.expr(operator.span.start, kind)
+    }
+
+    /// The nested forms live in their own functions so that deep nesting does not
+    /// pay for every form's locals at each level of the stack.
+    fn primary(&mut self) -> Result<Box<Expr<'a>>> {
+        let Token { kind, text, span } = self.current;
+        let literal = match (kind, text) {
+            (Kind::Integer, text) => ExprKind::Integer(text),
+            (Kind::Float, text) => ExprKind::Float(text),
+            (Kind::String, text) => ExprKind::String(text),
+            (Kind::Fixed, "true") => ExprKind::Boolean(true),
+            (Kind::Fixed, "false") => ExprKind::Boolean(false),
+            (Kind::Identifier, _) => return self.name_or_call(),
+            (Kind::Fixed, "(") => return self.parenthesized(),
+            (Kind::Fixed, "if") => return self.if_expression(),
+            _ => return self.fail("expression"),
+        };
+        self.advance()?;
+        self.expr(span.start, literal)
+    }
+
+    fn name_or_call(&mut self) -> Result<Box<Expr<'a>>> {
+        let name = self.name()?;
+        let start = name.span.start;
+        if !self.at("(") {
+            return self.expr(start, ExprKind::Name(name));
+        }
+        let arguments = self.list(|p| Ok(*p.nested(|p| p.expression(1))?))?;
+        self.expr(start, ExprKind::Call(name, arguments))
+    }
+
+    fn parenthesized(&mut self) -> Result<Box<Expr<'a>>> {
+        let start = self.take("(")?.span.start;
+        let mut inner = self.nested(|p| p.expression(1))?;
+        let end = self.take(")")?.span.end;
+        inner.node.span = Span { start, end };
+        Ok(inner)
+    }
+
+    fn if_expression(&mut self) -> Result<Box<Expr<'a>>> {
+        let start = self.take("if")?.span.start;
+        let condition = self.nested(|p| p.expression(1))?;
+        let then_block = self.block()?;
+        self.take("else")?;
+        let else_block = self.block()?;
+        self.expr(start, ExprKind::If(condition, then_block, else_block))
+    }
+}

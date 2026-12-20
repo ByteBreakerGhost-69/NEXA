@@ -41,6 +41,7 @@ Release placement is determined by the catalog `Scope` and `Milestone` columns. 
 Corrects MVP source spans, completes grammar v0.1, adds execution vectors, and defines one M0 sequence. Requirement IDs and the catalog are unchanged. See `CHANGELOG_v4.1.1.md`.
 
 ## Important files
+- `compiler/` — the implementation, in Rust; `IMPLEMENTATION_STATUS.md` states what exists and how it was tested.
 - `CLAUDE.md` — project-wide Claude Code rules.
 - `36_REQUIREMENTS_CATALOG_V4_1.md` — authoritative requirements catalog.
 - `ID_MIGRATION_MAP_v4.1.md` — legacy ID mappings and superseded aliases.

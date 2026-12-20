@@ -1,0 +1,153 @@
+"""Validate the schema fixtures and real compiler diagnostics against schemas/.
+
+Implements only the JSON Schema keywords those schemas use, and stops on any
+other keyword instead of ignoring it.
+
+Run from the repository root, after `cargo build` in compiler/:
+    python tools/schema_check.py [PATH_TO_NEXA_EXECUTABLE]
+"""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+TYPES = {"object": dict, "array": list, "string": str, "null": type(None), "boolean": bool}
+ANNOTATIONS = {"$schema", "$id", "$comment", "title", "description"}
+
+
+def has_type(value, name):
+    if name in ("integer", "number"):
+        kinds = int if name == "integer" else (int, float)
+        return isinstance(value, kinds) and not isinstance(value, bool)
+    return isinstance(value, TYPES[name])
+
+
+def same(a, b):
+    return type(a) is type(b) and a == b
+
+
+def errors(value, schema, at="$"):
+    """Returns a list of violations; empty means valid."""
+    if isinstance(schema, bool):
+        return [] if schema else [f"{at}: not allowed"]
+    found = []
+
+    def require(ok, message):
+        if not ok:
+            found.append(f"{at}: {message}")
+
+    for key, rule in schema.items():
+        if key in ANNOTATIONS or key in ("then", "else"):
+            continue
+        elif key == "type":
+            names = rule if isinstance(rule, list) else [rule]
+            require(any(has_type(value, n) for n in names), f"is not {rule}")
+        elif key == "enum":
+            require(any(same(value, r) for r in rule), f"{value!r} is not one of {rule}")
+        elif key == "const":
+            require(same(value, rule), f"is not {rule!r}")
+        elif key == "allOf":
+            for part in rule:
+                found += errors(value, part, at)
+        elif key in ("anyOf", "oneOf"):
+            count = sum(not errors(value, part, at) for part in rule)
+            require(count == 1 if key == "oneOf" else count >= 1, f"{count} {key} branches match")
+        elif key == "not":
+            require(errors(value, rule, at), "matches a forbidden schema")
+        elif key == "if":
+            branch = "else" if errors(value, rule, at) else "then"
+            found += errors(value, schema.get(branch, True), at)
+        elif key in ("required", "properties", "additionalProperties"):
+            if not isinstance(value, dict):
+                continue
+            if key == "required":
+                for name in rule:
+                    require(name in value, f"lacks {name}")
+            elif key == "properties":
+                for name in rule.keys() & value.keys():
+                    found += errors(value[name], rule[name], f"{at}.{name}")
+            else:
+                for name in value.keys() - schema.get("properties", {}).keys():
+                    found += errors(value[name], rule, f"{at}.{name}")
+        elif key in ("items", "minItems", "maxItems", "uniqueItems"):
+            if not isinstance(value, list):
+                continue
+            if key == "items":
+                for i, item in enumerate(value):
+                    found += errors(item, rule, f"{at}[{i}]")
+            elif key == "uniqueItems":
+                keys = [json.dumps(v, sort_keys=True) for v in value]
+                require(not rule or len(set(keys)) == len(keys), "has duplicate items")
+            else:
+                ok = len(value) >= rule if key == "minItems" else len(value) <= rule
+                require(ok, f"violates {key} {rule}")
+        elif key in ("pattern", "minLength", "maxLength"):
+            if not isinstance(value, str):
+                continue
+            if key == "pattern":
+                require(re.search(rule, value), f"does not match {rule}")
+            else:
+                ok = len(value) >= rule if key == "minLength" else len(value) <= rule
+                require(ok, f"violates {key} {rule}")
+        elif key in ("minimum", "maximum"):
+            if has_type(value, "number"):
+                ok = value >= rule if key == "minimum" else value <= rule
+                require(ok, f"violates {key} {rule}")
+        else:
+            raise NotImplementedError(f"schema keyword {key!r}")
+    return found
+
+
+def load(path):
+    return json.loads(Path(path).read_text("utf-8"))
+
+
+SUFFIX_TO_SCHEMA = {
+    "request": "agent-request",
+    "diagnostic": "diagnostic",
+    "intent": "intent",
+    "envelope": "ir-envelope",
+    "result": "proof-result",
+    "requirement": "requirement",
+}
+
+
+def main():
+    schemas = {name: load(f"schemas/{name}.schema.json") for name in SUFFIX_TO_SCHEMA.values()}
+    failures = checked = 0
+
+    def check(label, value, schema, valid):
+        nonlocal failures, checked
+        checked += 1
+        problems = errors(value, schemas[schema])
+        if bool(problems) == valid:
+            failures += 1
+            print(f"FAIL {label}: {problems or 'accepted, but must be rejected'}")
+
+    vectors = Path("test-vectors")
+    fixtures = [(p, False) for p in (vectors / "schema-invalid").iterdir()]
+    fixtures += [(p, True) for p in (vectors / "schema-valid").iterdir()]
+    fixtures += [
+        (vectors / "preview1/protocol/proof_unknown.result.json", True),
+        (vectors / "preview2/protocol/read_only_project.request.json", True),
+        (vectors / "preview2/protocol/mutating_without_approval.request.json", False),
+    ]
+    for path, valid in fixtures:
+        check(path, load(path), SUFFIX_TO_SCHEMA[path.suffixes[-2][1:]], valid)
+    print(f"{checked} schema fixtures checked")
+
+    if len(sys.argv) > 1:
+        checked = 0
+        for path in sorted(vectors.glob("mvp/**/*.nx")):
+            run = subprocess.run([Path(sys.argv[1]).resolve(), path.as_posix()], capture_output=True)
+            for diagnostic in json.loads(run.stdout).get("diagnostics", []):
+                check(path, diagnostic, "diagnostic", True)
+        assert checked, "the compiler produced no diagnostics"
+        print(f"{checked} compiler diagnostics checked")
+    print("FAILED" if failures else "OK")
+    return bool(failures)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

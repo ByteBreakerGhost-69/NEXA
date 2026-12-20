@@ -1,0 +1,14 @@
+[package]
+name = "nexa"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "NEXA compiler front end (milestone M1, in progress)"
+publish = false
+
+[dependencies]
+unicode-ident = "1.0.27"
+unicode-normalization = "0.1.26"
+
+[lints.rust]
+unsafe_code = "forbid"
