@@ -37,16 +37,22 @@ Own CLI, LSP, debugger, profiler, package manager, docs generator, and agent pro
 - Semantic IR schema changes require compatibility/versioning review.
 
 ## 4. Component contract table
-| Component | Input | Output | Must not do |
-|---|---|---|---|
-| Parser | source text | AST + diagnostics | infer user intent through LLM |
-| Type checker | AST + symbols | typed AST/diagnostics | silently insert unsafe coercions |
-| Semantic IR | typed program | HIR/MIR | drop contracts/effects |
-| Verifier | obligations + proof candidates | evidence status | accept unvalidated LLM claims |
-| Optimizer | valid IR + constraints | transformed IR | weaken strict numeric mode |
-| AI intent | intent + project context | plan/candidates | execute external effects without permission |
-| Runtime | executable artifact | result/error | hide device/numeric failures |
-| Agent protocol | structured request | structured response | bypass authorization |
+**Trusted:** a defect can make NEXA accept or run a wrong program unnoticed. **Checked:** output is validated by a trusted component before use. **Untrusted:** output is data and can never establish a compiler fact. Owners are the roles named in PRD 36.
+
+| Component | Trust level | Owner | Input | Output | On failure | Must not do |
+|---|---|---|---|---|---|---|
+| Parser | Trusted | Language Frontend Lead | Source bytes, limits | Syntax tree or one diagnostic | Diagnostic; no tree | Infer user intent through an LLM |
+| Type checker | Trusted | Type System Lead | Syntax tree | HIR or diagnostics | Diagnostic; no HIR | Silently insert unsafe coercions |
+| HIR and MIR | Trusted | Compiler Lead | Typed program | Versioned HIR or MIR | Schema error; lowering stops | Drop contracts or effects |
+| Proof checker | Trusted | Formal Methods Lead | Obligation, proof artifact | Evidence status | Never `PROVED` | Accept a claim without an artifact |
+| Solver and proof search | Untrusted | Formal Methods Lead | Obligation, resource budget | Candidate proof or counterexample | `UNKNOWN` or `UNSUPPORTED` | Set an evidence status |
+| Optimizer | Trusted | Compiler Optimization Lead | Valid IR, constraints | Transformed IR | Keeps the last valid IR | Weaken the strict numeric mode |
+| Backend adapter | Trusted | Backend Lead | Valid MIR, target | Artifact, source map | Compile error; no artifact | Rely on behavior the backend leaves undefined |
+| Runtime and interpreter | Trusted | Runtime Lead | HIR or artifact, capabilities | Result or typed error | Typed error; never a success value | Hide device or numeric failures |
+| Domain libraries | Checked | Econometrics Lead | Typed data, method options | Result with assumptions and diagnostics | Typed error | Present an assumption as established |
+| AI intent service | Untrusted | AI Systems Lead | Intent, project context | Plan and candidate patches | Compiler keeps working without it | Cause external effects without permission |
+| Agent protocol host | Trusted | Developer Tools Lead | Structured request | Structured response, audit record | Request denied | Bypass authorization |
+| Developer tools | Checked | Developer Experience Lead | Compiler output | Views, reports | Error message | Show an estimate as a measurement |
 
 ## 5. Failure isolation
 A model-service outage must not prevent parsing, deterministic compilation, local tests, or proof checking. A GPU failure must not corrupt CPU state. A solver timeout must return UNKNOWN. A package registry outage must not prevent builds with a complete lockfile/cache.

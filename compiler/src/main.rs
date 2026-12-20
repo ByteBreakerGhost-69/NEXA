@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use nexa::{GRAMMAR_VERSION, Options, PARSER_VERSION, format, parse};
+use nexa::{GRAMMAR_VERSION, Options, PARSER_VERSION, ast, diagnostic, format, parse};
 
 const USAGE: &str = "usage: nexa parse FILE   print the syntax tree or a diagnostic as JSON
        nexa fmt FILE     print the formatted source; the file is not changed";
@@ -50,8 +50,13 @@ fn main() -> ExitCode {
             1,
         ),
     };
+    let schemas = format!(
+        "{{\"ast\":\"{}\",\"diagnostic\":\"{}\"}}",
+        ast::SCHEMA_VERSION,
+        diagnostic::SCHEMA_VERSION
+    );
     println!(
-        "{{\"grammar_version\":\"{GRAMMAR_VERSION}\",\"parser_version\":\"{PARSER_VERSION}\",\"status\":\"{status}\",{body}}}"
+        "{{\"grammar_version\":\"{GRAMMAR_VERSION}\",\"parser_version\":\"{PARSER_VERSION}\",\"schema_versions\":{schemas},\"status\":\"{status}\",{body}}}"
     );
     ExitCode::from(code)
 }

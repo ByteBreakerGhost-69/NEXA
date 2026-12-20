@@ -4,7 +4,9 @@
 Define exactly what is MVP and label every later example. This document does not authorize features beyond the catalog scope.
 
 ## 2. MVP subset (M1–M2 only)
-- module declaration with explicit terminator;
+- module declaration and `use` syntax, with explicit terminators; only single-module programs can be checked and run (ADR-014);
+- `//` line comments;
+- zero-parameter `main` as the execution entry point;
 - function declarations with typed parameters and return type;
 - primitive types `Bool`, `I64`, `F64`, `String`, `Unit`;
 - immutable `let` bindings;

@@ -2,6 +2,9 @@
 
 use crate::json;
 
+/// Version of `schemas/diagnostic.schema.json` that [`Diagnostic::to_json`] follows.
+pub const SCHEMA_VERSION: &str = "0.1";
+
 /// Byte offsets into the source, half-open (PRD 02 section 5.1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Span {

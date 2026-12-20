@@ -1,7 +1,7 @@
 # ADR-005 — Code-generation backend
 
-- Status: proposed
-- Date: 2026-12-20
+- Status: accepted
+- Date: 2026-12-20 (proposed and accepted by the project owner)
 - Requirement IDs: BACK-001, M0-001, M0-002; informs BACK-002, BACK-003, IR-002, SEM-004
 - Context: M6 needs a native backend. NEXA checks I64 arithmetic and reports exact error positions, and its F64 arithmetic is strict by default. BACK-001 requires evaluating at least two approaches. Nothing before M6 depends on this decision.
 - Options:

@@ -7,6 +7,9 @@ use std::borrow::Cow;
 use crate::diagnostic::Span;
 use crate::json;
 
+/// Version of `schemas/ast.schema.json` that [`Module::to_json`] follows.
+pub const SCHEMA_VERSION: &str = "0.1";
+
 /// Identity and position of a node. IDs are assigned in parse order, so the same
 /// source and grammar version always produce the same IDs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

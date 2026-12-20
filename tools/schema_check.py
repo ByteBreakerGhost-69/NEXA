@@ -147,6 +147,9 @@ def main():
         for path in sorted(vectors.glob("mvp/**/*.nx")):
             command = [Path(sys.argv[1]).resolve(), "parse", path.as_posix()]
             output = json.loads(subprocess.run(command, capture_output=True).stdout)
+            for name, version in output["schema_versions"].items():
+                expected = f"https://nexa.invalid/schemas/{name}-{version}.schema.json"
+                assert schemas[name]["$id"] == expected, f"{name} schema version {version}"
             if output["status"] == "parsed":
                 check(path, output["ast"], "ast", True)
                 trees += 1

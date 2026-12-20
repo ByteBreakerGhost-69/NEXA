@@ -16,6 +16,10 @@ Every decision records ID/date/status, context, requirements affected, options, 
 - ADR-010 first GPU backend.
 - ADR-011 package manifest/resolver.
 - ADR-012 project name and namespace.
+- ADR-013 linear-algebra library.
+- ADR-014 type and scope rules of the MVP.
+
+`ADR/README.md` lists the status and due date of each.
 
 ## 3. Risk register
 Severity: Critical / High / Medium / Low. Likelihood: Likely / Possible / Unlikely. Residual risk is the estimated risk after controls.

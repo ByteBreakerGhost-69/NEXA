@@ -4,7 +4,7 @@
 MVP is exactly M1–M2: lexer/parser, AST/source spans, formatter, primitive type checker, and deterministic single-threaded CPU interpreter. It is a language prototype, not a finished high-performance language.
 
 ## 2. Supported source subset
-- module declaration and `use` imports, each ending in `;`;
+- module declaration and `use` syntax, each ending in `;`; only single-module programs can be checked and run (ADR-014);
 - `//` line comments;
 - zero-parameter `main` as the execution entry point;
 - function declarations with explicit parameter/return types;

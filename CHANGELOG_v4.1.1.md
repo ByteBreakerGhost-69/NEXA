@@ -45,5 +45,12 @@ Grammar v0.1 has no released implementation, so no source migration is needed. R
 ## Added in M0.2
 - `spikes/m0.2-backend/`, comparing Cranelift and LLVM, and the proposed `ADR/ADR-005-code-generation-backend.md`.
 
+## Added in M0.3
+- Proposed ADR-003, 004, 006, 007, 009, 010, 013, and 014. ADR-005 was accepted.
+- PRD 24 section 4: trust level, owner, and failure behavior for every component.
+- PRDs 33 and 40: the same MVP feature list, including `use` syntax, comments, and `main`.
+- `tools/governance_check.py`; compiler output names its schema versions.
+- `M0_EXIT_RECORD.md`.
+
 ## Known issues not addressed
 M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `currency_implicit.nx` omits a return type; `NUM-006` is scheduled at M12.

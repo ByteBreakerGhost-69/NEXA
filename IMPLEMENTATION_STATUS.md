@@ -1,8 +1,8 @@
 # Implementation Status
 
-Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not listed are `NOT_STARTED`.
+Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not listed are `NOT_STARTED`. For requirements about documents, `ASSUMED` means reviewed but not covered by an automated check.
 
-**M1:** exited on 2026-12-20; see `M1_EXIT_RECORD.md`. **M0.2:** done; ADR-005 awaits the project owner's decision. **Next:** M0.3, remaining decisions. M2 may not start before M0 exits.
+**M1:** exited on 2026-12-20; see `M1_EXIT_RECORD.md`. **M0:** M0.1 to M0.3 done; see `M0_EXIT_RECORD.md`, which awaits the project owner's acceptance. **Next:** M2, primitive type checker and interpreter.
 
 | Requirement ID | Implementation status | Verification/evidence status | Source files | Test/evidence references | Command execution | Last checked | Notes/limitations |
 |---|---|---|---|---|---|---|---|
@@ -18,7 +18,30 @@ Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not list
 | FR-C-004 | IMPLEMENTED | TESTED | `compiler/src/diagnostic.rs` | `tools/schema_check.py` | RUN | 2026-12-20 | Same evidence as DIAG-002. |
 | FR-C-005 | IMPLEMENTED | TESTED | `compiler/src/parse.rs` | `each_limit_allows_its_value_and_rejects_one_more`, `default_limits_protect_a_small_stack` | RUN | 2026-12-20 | — |
 | BACK-001 | IMPLEMENTED | TESTED | `spikes/m0.2-backend/` | `spikes/m0.2-backend/REPORT.md` | RUN | 2026-12-20 | M0 requirement: an evaluation of two backends, not a compiler backend. |
+| G-001 | IMPLEMENTED | ASSUMED | PRD 33, PRD 40 | PRD 33 and 40 list the same subset | NOT RUN | 2026-12-20 | Document review, not a test. |
+| G-002 | IMPLEMENTED | ASSUMED | PRD 24 | Component matrix, PRD 24 section 4 | NOT RUN | 2026-12-20 | Document review, not a test. |
+| G-003 | IMPLEMENTED | TESTED | PRD 00, PRD 05 | `tools/governance_check.py` | RUN | 2026-12-20 | Checks the fields in this file. |
+| G-004 | IMPLEMENTED | ASSUMED | PRD 00 | PRD 00 sections 1 and 2 | NOT RUN | 2026-12-20 | Document review, not a test. |
+| G-006 | IMPLEMENTED | ASSUMED | PRD 11, PRD 24 | Component matrix; the compiler has no domain algorithm | NOT RUN | 2026-12-20 | Document review, not a test. |
+| G-007 | IMPLEMENTED | ASSUMED | PRD 41, PRD 44 | Limits are stated in each report and exit record | NOT RUN | 2026-12-20 | Document review, not a test. |
+| G-008 | IMPLEMENTED | ASSUMED | PRD 21, ADR-010 | The roadmap puts the CPU interpreter first | NOT RUN | 2026-12-20 | Document review, not a test. |
+| G-009 | IMPLEMENTED | ASSUMED | PRD 21 | `M1_EXIT_RECORD.md`, `M0_EXIT_RECORD.md` | NOT RUN | 2026-12-20 | Document review, not a test. |
+| REQ-001 | IMPLEMENTED | TESTED | PRD 36 | `tools/governance_check.py` | RUN | 2026-12-20 | Every catalog row is validated against `schemas/requirement.schema.json`. |
+| REQ-002 | IMPLEMENTED | ASSUMED | PRD 44 | `CHANGELOG_v4.1.1.md` | NOT RUN | 2026-12-20 | Document review, not a test. |
+| IR-002 | IMPLEMENTED | ASSUMED | ADR-006, PRD 07 | ADR-006 | NOT RUN | 2026-12-20 | Boundaries are defined. HIR and MIR schemas follow in M2 and M6. |
+| QA-001 | IMPLEMENTED | TESTED | PRD 36 | `tools/governance_check.py` | RUN | 2026-12-20 | Every requirement names its evidence. The check runs by hand; there is no CI. |
+| ROAD-001 | IMPLEMENTED | ASSUMED | PRD 21 | `M0_EXIT_RECORD.md`, `M1_EXIT_RECORD.md` | NOT RUN | 2026-12-20 | Document review, not a test. |
+| CC-001 | IMPLEMENTED | ASSUMED | CLAUDE.md | Task reports | NOT RUN | 2026-12-20 | Document review, not a test. |
+| CC-002 | IMPLEMENTED | ASSUMED | CLAUDE.md | Task reports, exit records | NOT RUN | 2026-12-20 | Document review, not a test. |
+| CC-003 | IMPLEMENTED | ASSUMED | CLAUDE.md | Commit history | NOT RUN | 2026-12-20 | Document review, not a test. |
+| M0-001 | IMPLEMENTED | ASSUMED | `ADR/` | ADR-001 to ADR-014; `spikes/` | NOT RUN | 2026-12-20 | Document review, not a test. |
+| M0-002 | IMPLEMENTED | TESTED | `ADR/` | `tools/governance_check.py` | RUN | 2026-12-20 | — |
+| GOV-001 | IMPLEMENTED | TESTED | `ADR/` | `tools/governance_check.py` | RUN | 2026-12-20 | — |
+| GOV-002 | IMPLEMENTED | TESTED | PRD 23 | `tools/governance_check.py` | RUN | 2026-12-20 | — |
+| ARCH-001 | IMPLEMENTED | TESTED | PRD 24 | `tools/governance_check.py` | RUN | 2026-12-20 | — |
+| FR-C-001 | IMPLEMENTED | TESTED | `schemas/`, `compiler/src/main.rs` | `tools/schema_check.py`, `tools/governance_check.py` | RUN | 2026-12-20 | Compiler output names its schema versions. |
+| FR-C-002 | IMPLEMENTED | TESTED | PRD 05, this file | `tools/governance_check.py` | RUN | 2026-12-20 | — |
 
 ## Commands
 From `compiler/`: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`.
-From the repository root, after `cargo build`: `python tools/schema_check.py compiler/target/debug/nexa.exe`.
+From the repository root: `python tools/governance_check.py` and, after `cargo build`, `python tools/schema_check.py compiler/target/debug/nexa.exe`.
