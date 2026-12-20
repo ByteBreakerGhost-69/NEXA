@@ -64,6 +64,7 @@ See the due dates in `ADR/README.md`.
 ## Added in M2 slice 3
 - The `nexa` command (PRD 32 section 6), requested by the project owner ahead of M14. CLI-001 and CLI-002 stay in M14: projects, builds, and packages are not covered.
 - `schemas/cli-output.schema.json`.
+- `M2_EXIT_RECORD.md`.
 - `tools/run_checks.py` and a GitHub Actions workflow, with one job that has no network.
 - `evidence_kind` in the vector registry now says how each input is tested. The PRD 33 MVP example is tested as `examples/mvp/clamp.nx`.
 

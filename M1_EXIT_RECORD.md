@@ -29,7 +29,7 @@ Implementation is `IMPLEMENTED` and evidence is `TESTED` for all 11.
 | DIAG-002, FR-C-004 | Schema fixtures enforce the location rule | `tools/schema_check.py`, including a fixture with both a span and a reason |
 | FR-C-005 | Resource-limit fixtures | `corpus.rs`, `syntax.rs` |
 
-**SYN-008 gap.** The hashes were identical, but network access was not disabled at system level, which needs administrator rights on this machine. In its place: the library source uses no network, file, process, or environment API, and its three dependencies are Unicode tables and a small vector type. Running the tests in a container without a network would close the gap.
+**SYN-008 gap**, closed in M2 by the CI job `offline`. The hashes were identical, but network access was not disabled at system level, which needs administrator rights on this machine. In its place: the library source uses no network, file, process, or environment API, and its three dependencies are Unicode tables and a small vector type. Running the tests in a container without a network would close the gap.
 
 ## Commands
 Run on a fresh clone of the tested commit from GitHub, with `CARGO_NET_OFFLINE=true` and crates already in the local cache. Windows 11, Rust 1.100.1, `x86_64-pc-windows-gnu`.

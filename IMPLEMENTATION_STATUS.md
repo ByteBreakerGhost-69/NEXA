@@ -3,7 +3,7 @@
 Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not listed are `NOT_STARTED`. For requirements about documents, `ASSUMED` means reviewed but not covered by an automated check.
 
 **M1:** exited on 2026-12-20; see `M1_EXIT_RECORD.md`. **M0:** exited on 2026-12-20; see `M0_EXIT_RECORD.md`.
-**Active milestone:** M2. **Done:** slice 1, type checker and HIR; slice 2, interpreter. **Next:** slice 3, network-blocked CI and exit review.
+**M2 and the MVP:** implemented; see `M2_EXIT_RECORD.md`, which awaits the project owner's acceptance. **Next:** M3, domain types, after prototypes for ADR-003 and ADR-008.
 
 | Requirement ID | Implementation status | Verification/evidence status | Source files | Test/evidence references | Command execution | Last checked | Notes/limitations |
 |---|---|---|---|---|---|---|---|
@@ -13,7 +13,7 @@ Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not list
 | SYN-004 | IMPLEMENTED | TESTED | `compiler/src/parse.rs` | `parser_matches_every_mvp_source_vector` | RUN | 2026-12-20 | Rejected source returns no tree. |
 | SYN-005 | IMPLEMENTED | TESTED | `compiler/src/format.rs` | `format.rs`, `fuzz.rs` | RUN | 2026-12-20 | Long lines are not wrapped. Meaning is checked on the syntax tree; there is no interpreter yet. |
 | SYN-006 | IMPLEMENTED | TESTED | `compiler/src/lex.rs` | `syntax.rs` | RUN | 2026-12-20 | — |
-| SYN-008 | IMPLEMENTED | TESTED | `compiler/src/` | `cargo test --offline` | RUN | 2026-12-20 | The library opens no file or network connection; network access was not blocked during the test. |
+| SYN-008 | IMPLEMENTED | TESTED | `compiler/src/` | `cargo test --offline` | RUN | 2026-12-20 | CI job `offline` gets the same syntax-tree hash without a network. |
 | DIAG-001 | IMPLEMENTED | TESTED | `compiler/src/diagnostic.rs` | `every_emitted_code_is_registered` | RUN | 2026-12-20 | — |
 | DIAG-002 | IMPLEMENTED | TESTED | `compiler/src/diagnostic.rs` | `tools/schema_check.py` | RUN | 2026-12-20 | The type system allows exactly one of span and reason. |
 | FR-C-004 | IMPLEMENTED | TESTED | `compiler/src/diagnostic.rs` | `tools/schema_check.py` | RUN | 2026-12-20 | Same evidence as DIAG-002. |
@@ -30,7 +30,7 @@ Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not list
 | REQ-001 | IMPLEMENTED | TESTED | PRD 36 | `tools/governance_check.py` | RUN | 2026-12-20 | Every catalog row is validated against `schemas/requirement.schema.json`. |
 | REQ-002 | IMPLEMENTED | ASSUMED | PRD 44 | `CHANGELOG_v4.1.1.md` | NOT RUN | 2026-12-20 | Document review, not a test. |
 | IR-002 | IMPLEMENTED | ASSUMED | ADR-006, PRD 07 | ADR-006 | NOT RUN | 2026-12-20 | Boundaries are defined. HIR and MIR schemas follow in M2 and M6. |
-| QA-001 | IMPLEMENTED | TESTED | PRD 36 | `tools/governance_check.py` | RUN | 2026-12-20 | Every requirement names its evidence. The check runs by hand; there is no CI. |
+| QA-001 | IMPLEMENTED | TESTED | PRD 36 | `tools/governance_check.py` | RUN | 2026-12-20 | Every requirement names its evidence. CI runs the check. |
 | ROAD-001 | IMPLEMENTED | ASSUMED | PRD 21 | `M0_EXIT_RECORD.md`, `M1_EXIT_RECORD.md` | NOT RUN | 2026-12-20 | Document review, not a test. |
 | CC-001 | IMPLEMENTED | ASSUMED | CLAUDE.md | Task reports | NOT RUN | 2026-12-20 | Document review, not a test. |
 | CC-002 | IMPLEMENTED | ASSUMED | CLAUDE.md | Task reports, exit records | NOT RUN | 2026-12-20 | Document review, not a test. |
@@ -53,11 +53,16 @@ Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not list
 | NUM-001 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs` | `MVP-NUM-*`, `run.rs`, `oracle.rs` | RUN | 2026-12-20 | — |
 | RT-001 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs` | `corpus.rs`, `oracle.rs` | RUN | 2026-12-20 | See the backend comparison below. |
 | MVP-002 | IMPLEMENTED | TESTED | `compiler/src/lex.rs` | `MVP-FEATURE-INVALID-001`, `syntax.rs` | RUN | 2026-12-20 | — |
+| IR-004 | IMPLEMENTED | TESTED | `compiler/src/check.rs` | CI job `offline` | RUN | 2026-12-20 | — |
+| ARCH-002 | IMPLEMENTED | TESTED | `compiler/` | CI job `offline` | RUN | 2026-12-20 | — |
+| FR-C-003 | IMPLEMENTED | TESTED | `compiler/` | CI job `offline` | RUN | 2026-12-20 | — |
+| FR-C-006 | IMPLEMENTED | TESTED | Vector registry, PRD 33 | `tools/governance_check.py` | RUN | 2026-12-20 | — |
+| MVP-001 | IMPLEMENTED | TESTED | Vector registry | `tools/governance_check.py`, `corpus.rs` | RUN | 2026-12-20 | — |
+| QA-002 | IMPLEMENTED | TESTED | `tools/run_checks.py` | CI artifacts `check-report-*` | RUN | 2026-12-20 | GitHub deletes artifacts after its retention period. |
 
 ## Interpreter evidence
 - 1,000,000 random well-typed programs gave the same value, or the same error at the same place, as a second evaluator in `compiler/tests/oracle.rs` (`NEXA_FUZZ_ITERATIONS=1000000`, `NEXA_FUZZ_SEED=2026`). The second evaluator has the same author.
 - A one-off comparison, not in this repository, compiled 250 such programs with the M0.2 Cranelift and LLVM `-O2` prototypes and ran them. All 250 agreed with the interpreter on both backends, including 83 errors and their positions.
 
 ## Commands
-From `compiler/`: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`.
-From the repository root: `python tools/governance_check.py` and, after `cargo build`, `python tools/schema_check.py compiler/target/debug/nexa.exe`.
+`python tools/run_checks.py`, from the repository root, runs every check. GitHub Actions does the same on Linux, on Windows, and without a network.
