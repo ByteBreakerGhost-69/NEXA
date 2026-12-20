@@ -1,7 +1,7 @@
 # M2 Exit Record — MVP
 
 **Date:** 2026-12-20. **Tested commit:** `4f1e8a18fc005084d65313b02edf294b384d20d2`.
-**Status:** exit criteria met; awaits the project owner's acceptance, including the split of SEM-003 below. With M1, this completes the MVP.
+**Status:** accepted by the project owner on 2026-12-20, including the split of SEM-003 below. With M1, this completes the MVP.
 
 ## Exit criteria
 | Criterion | Source | Result |
@@ -25,7 +25,7 @@
 | MVP-001, MVP-002, FR-C-006 | Met | `tools/governance_check.py`, vector registry |
 | IR-004, ARCH-002, FR-C-003 | Met | CI job `offline`; no AI service exists in the project |
 
-SEM-003 is assigned to M2, but its acceptance evidence names preview types that M2 does not have. Accepting this record accepts that the rest is due in M3.
+SEM-003 is assigned to M2, but its acceptance evidence names preview types that M2 does not have. The project owner accepted that the rest is due in M3.
 
 **SYN-008, open since M1, is closed.** The `offline` job confirms that the network is unreachable, builds from nothing, passes every check, and gets the same hash of all syntax trees as before the network was removed.
 
@@ -52,6 +52,9 @@ None known.
 - `for` cannot accumulate a value, and programs cannot print. Both follow from the MVP scope, and users will notice them first.
 - No one outside the project has used the language. Whether its rules suit economists is untested.
 - The MVP has no license file, so others may not legally use the code.
+
+## After this record
+Commit `853ca29` added the interactive session (PRD 32 section 6.1) at the project owner's request. All checks, then 99 tests, passed on it in [GitHub Actions](https://github.com/ByteBreakerGhost-69/NEXA/actions/runs/50576925774).
 
 ## Next
 M3, domain types. ADR-003 (memory model) and ADR-008 (array representation) need prototypes before it starts.

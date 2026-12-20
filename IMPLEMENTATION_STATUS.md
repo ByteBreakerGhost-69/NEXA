@@ -3,7 +3,7 @@
 Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not listed are `NOT_STARTED`. For requirements about documents, `ASSUMED` means reviewed but not covered by an automated check.
 
 **M1:** exited on 2026-12-20; see `M1_EXIT_RECORD.md`. **M0:** exited on 2026-12-20; see `M0_EXIT_RECORD.md`.
-**M2 and the MVP:** implemented; see `M2_EXIT_RECORD.md`, which awaits the project owner's acceptance. **Next:** M3, domain types, after prototypes for ADR-003 and ADR-008.
+**M2 and the MVP:** completed on 2026-12-20; see `M2_EXIT_RECORD.md`. **Next:** M3, domain types, after prototypes for ADR-003 and ADR-008.
 
 | Requirement ID | Implementation status | Verification/evidence status | Source files | Test/evidence references | Command execution | Last checked | Notes/limitations |
 |---|---|---|---|---|---|---|---|
@@ -48,7 +48,7 @@ Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not list
 | IR-001 | IMPLEMENTED | TESTED | `compiler/src/hir.rs` | `tools/schema_check.py` | RUN | 2026-12-20 | Schemas `ast` and `hir`, version 0.1. |
 | SEM-001 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs` | `MVP-EXEC-ORDER-*`, `run.rs`, `oracle.rs` | RUN | 2026-12-20 | — |
 | SEM-002 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs` | `MVP-ARITH-*`, `run.rs`, `oracle.rs` | RUN | 2026-12-20 | — |
-| SEM-003 | IN_PROGRESS | TESTED | `compiler/src/interpret.rs` | `run.rs` | RUN | 2026-12-20 | MVP part: typed run-time errors. `Option` and `Result` arrive in Preview 1. |
+| SEM-003 | IN_PROGRESS | TESTED | `compiler/src/interpret.rs` | `run.rs` | RUN | 2026-12-20 | MVP part done: typed run-time errors. The rest, which needs `Option` and `Result`, is due in M3. |
 | SEM-007 | IMPLEMENTED | TESTED | `compiler/src/execute.rs` | `MVP-ICE-001`, `corpus.rs` | RUN | 2026-12-20 | A panic becomes `NEXA-INTERNAL-0001`. Running out of memory still ends the process. |
 | NUM-001 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs` | `MVP-NUM-*`, `run.rs`, `oracle.rs` | RUN | 2026-12-20 | — |
 | RT-001 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs` | `corpus.rs`, `oracle.rs` | RUN | 2026-12-20 | See the backend comparison below. |
