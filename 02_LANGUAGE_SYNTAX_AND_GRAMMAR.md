@@ -150,6 +150,18 @@ Exceeding a limit returns `NEXA-RESOURCE-0001` with `data.limit` and `data.confi
 ## 6. Formatter contract
 The formatter operates only on syntactically valid source of a supported grammar version. It must preserve all comments in order: a comment on the same line as a preceding token stays attached to that token; any other comment attaches to the next token, or to the end of the file. It must preserve AST meaning, and be idempotent. Formatting invalid or unsupported syntax returns a structured result without writing a partial replacement.
 
+### 6.1 Canonical style for grammar v0.1
+The formatter changes only the whitespace between tokens and at the end of comments. It never adds, removes, or rewrites a token, so redundant parentheses and identifier spelling are kept.
+
+- Lines end with LF, indentation is two spaces per block, and the file ends with one newline.
+- `module`, every `use`, every `fn`, every statement, and every tail expression starts a line. One blank line separates a function from whatever precedes it, and the module declaration from the first `use`.
+- Function and `for` bodies span several lines. A block with neither code nor comments is written `{}`.
+- An `if` expression stays on one line when both blocks hold at most a tail expression and it contains no other `if` and no comment. Otherwise each non-empty block spans several lines.
+- Binary operators, `->`, and `=` have a space on both sides; `,` and `:` have one after; unary `-`, `.`, `..`, and the inside of parentheses have none.
+- Between statements, `use` declarations, and comments, one blank line is kept where the source has one or more. Blank lines at the start or end of a block are removed.
+- A comment that interrupts a statement moves the rest of it to a continuation line, indented one level further; `else` is not indented further.
+- Long lines are not wrapped.
+
 ## 7. Parser conformance
 - Positive syntax fixtures must parse to the expected AST summary.
 - Negative syntax fixtures must match the exact diagnostic code and source span in their expected sidecar.

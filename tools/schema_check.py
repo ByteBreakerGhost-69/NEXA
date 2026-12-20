@@ -140,7 +140,7 @@ def main():
     if len(sys.argv) > 1:
         checked = 0
         for path in sorted(vectors.glob("mvp/**/*.nx")):
-            run = subprocess.run([Path(sys.argv[1]).resolve(), path.as_posix()], capture_output=True)
+            run = subprocess.run([Path(sys.argv[1]).resolve(), "parse", path.as_posix()], capture_output=True)
             for diagnostic in json.loads(run.stdout).get("diagnostics", []):
                 check(path, diagnostic, "diagnostic", True)
         assert checked, "the compiler produced no diagnostics"

@@ -19,6 +19,13 @@ type Result<T> = std::result::Result<T, Box<Diagnostic>>;
 /// Parses one module. Returns a complete tree or the first error, never both, so
 /// rejected source cannot reach a later stage (SYN-004).
 pub fn parse<'a>(source: &'a [u8], options: &Options) -> Result<Module<'a>> {
+    let module = parse_syntax(source, options)?;
+    reject_duplicate_functions(&module)?;
+    Ok(module)
+}
+
+/// Parses without checking declarations, for tools that need only valid syntax.
+pub(crate) fn parse_syntax<'a>(source: &'a [u8], options: &Options) -> Result<Module<'a>> {
     if options.grammar_version != GRAMMAR_VERSION {
         return Err(Box::new(Diagnostic {
             code: Code::UnsupportedFeature,
@@ -51,9 +58,7 @@ pub fn parse<'a>(source: &'a [u8], options: &Options) -> Result<Module<'a>> {
         depth: 0,
     };
     parser.advance()?;
-    let module = parser.module()?;
-    reject_duplicate_functions(&module)?;
-    Ok(module)
+    parser.module()
 }
 
 fn exceeded(name: &'static str, configured: u64, span: Span) -> Box<Diagnostic> {

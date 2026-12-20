@@ -33,5 +33,9 @@ Grammar v0.1 has no released implementation, so no source migration is needed. R
 - PRD 02 section 5.1: spans for unterminated strings and invalid escapes.
 - `IMPLEMENTATION_STATUS.md`, `compiler/`, and `tools/`. The JSON Schema fixtures are now checked by `tools/schema_check.py`.
 
+## Added in M1 slice 2
+- PRD 02 section 6.1: canonical style for grammar v0.1.
+- Formatter and the `nexa fmt` development command, which prints to standard output.
+
 ## Known issues not addressed
 M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `currency_implicit.nx` omits a return type; `NUM-006` is scheduled at M12.

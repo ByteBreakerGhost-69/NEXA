@@ -4,11 +4,13 @@
 
 pub mod ast;
 pub mod diagnostic;
+mod format;
 mod json;
 mod lex;
 mod parse;
 
 pub use diagnostic::{Code, Diagnostic, Location, Span, Stage};
+pub use format::format;
 pub use parse::parse;
 
 pub const GRAMMAR_VERSION: &str = "0.1";
