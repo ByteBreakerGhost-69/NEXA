@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 
 MANIFEST, SUMS = "PACK_MANIFEST.json", "SHA256SUMS.txt"
-EXCLUDED_DIRS = {".git", ".claude", "target", "__pycache__", "build", "compiler", "tools", ".github"}
+EXCLUDED_DIRS = {".git", ".claude", "target", "__pycache__", "build", "playground", "compiler", "tools", ".github"}
 
 
 def read_json(path):
