@@ -1,0 +1,13 @@
+{
+  "vector_id": "MVP-MAIN-INVALID-002",
+  "input": "test-vectors/mvp/execution/invalid/no_main.nx",
+  "tier": "MVP",
+  "category": "execution",
+  "expected_outcome": "RUNTIME_ERROR",
+  "expected_diagnostic_code": "NEXA-NAME-0001",
+  "expected": {
+    "no_location": true,
+    "program_result": null
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

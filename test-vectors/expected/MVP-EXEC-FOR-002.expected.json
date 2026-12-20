@@ -1,0 +1,13 @@
+{
+  "vector_id": "MVP-EXEC-FOR-002",
+  "input": "test-vectors/mvp/execution/valid/for_ranges.nx",
+  "tier": "MVP",
+  "category": "execution",
+  "expected_outcome": "ACCEPT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "program_result": -3,
+    "artifact_emitted": true
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

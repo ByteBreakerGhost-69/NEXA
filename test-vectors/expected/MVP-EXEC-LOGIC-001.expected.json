@@ -1,0 +1,13 @@
+{
+  "vector_id": "MVP-EXEC-LOGIC-001",
+  "input": "test-vectors/mvp/execution/valid/logic_stops_early.nx",
+  "tier": "MVP",
+  "category": "execution",
+  "expected_outcome": "ACCEPT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "program_result": true,
+    "artifact_emitted": true
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

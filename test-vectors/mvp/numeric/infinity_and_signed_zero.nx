@@ -1,0 +1,5 @@
+module test.zero;
+fn divide(a: F64, b: F64) -> F64 { a / b }
+fn main() -> Bool {
+  divide(1.0, 0.0) > 1.0 and divide(1.0, -0.0) < -1.0 and -0.0 == 0.0
+}

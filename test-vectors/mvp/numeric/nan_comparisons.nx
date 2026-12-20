@@ -1,0 +1,6 @@
+module test.nan;
+fn divide(a: F64, b: F64) -> F64 { a / b }
+fn main() -> Bool {
+  let n = divide(0.0, 0.0);
+  n != n and not (n == n) and not (n < 1.0) and not (n >= 1.0)
+}

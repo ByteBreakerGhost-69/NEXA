@@ -1,0 +1,2 @@
+module test.logic;
+fn main() -> Bool { (false and 1 / 0 == 1) or (true or 1 / 0 == 1) }

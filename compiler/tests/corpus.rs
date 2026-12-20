@@ -1,9 +1,12 @@
-//! Compares the front end with the MVP oracles in `test-vectors/` and the diagnostic registry.
+//! Compares the compiler with the MVP oracles in `test-vectors/` and the diagnostic registry.
 
 use std::path::{Path, PathBuf};
 
 use nexa::ast::{Expr, ExprKind, Item, Module};
-use nexa::{Code, Diagnostic, Limits, Location, Options, check, line_column, parse};
+use nexa::{
+    Code, Diagnostic, Limits, Location, Options, RunLimits, Stage, Value, execute, line_column,
+    parse,
+};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -69,6 +72,10 @@ fn summary(m: &Module) -> String {
 fn assert_matches_oracle(id: &str, oracle: &str, source: &[u8], d: &Diagnostic) {
     let expected = field(oracle, "expected_diagnostic_code");
     assert_eq!(Some(d.code.as_str()), expected, "{id}");
+    if field(oracle, "no_location") == Some("true") {
+        assert!(matches!(d.location, Location::Unavailable(_)), "{id}");
+        return;
+    }
     let Location::Span(span) = d.location else {
         panic!("{id}: no span")
     };
@@ -79,35 +86,110 @@ fn assert_matches_oracle(id: &str, oracle: &str, source: &[u8], d: &Diagnostic) 
     assert_eq!(line_column(source, span.end), end, "{id}");
 }
 
+/// Whether a result is the one an oracle states as a JSON number or Boolean.
+fn is_result(value: &Value, expected: &str) -> bool {
+    match value {
+        Value::Bool(value) => value.to_string() == expected,
+        Value::I64(value) => value.to_string() == expected,
+        _ => false,
+    }
+}
+
 #[test]
-fn front_end_matches_every_mvp_source_vector() {
-    let (mut checked, mut rejected, mut left_to_run) = (0, 0, 0);
+fn every_mvp_source_vector_has_its_expected_outcome() {
+    let (mut completed, mut rejected, mut failed) = (0, 0, 0);
     for (id, oracle, source) in &vectors() {
         let options = Options::default();
-        let result = parse(source, &options).and_then(|module| {
-            if let Some(expected) = field(oracle, "ast_summary") {
-                assert_eq!(summary(&module), expected, "{id}");
-            }
-            check(&module)
-        });
+        if let (Ok(module), Some(expected)) =
+            (parse(source, &options), field(oracle, "ast_summary"))
+        {
+            assert_eq!(summary(&module), expected, "{id}");
+        }
+        let result = execute(source, &options);
+        let expected = field(oracle, "program_result");
         match (result, field(oracle, "expected_outcome").unwrap()) {
-            (Err(d), "REJECT") => {
+            (Err(d), outcome @ ("REJECT" | "RUNTIME_ERROR")) => {
+                assert_eq!(d.stage == Stage::Run, outcome == "RUNTIME_ERROR", "{id}");
                 assert_matches_oracle(id, oracle, source, &d);
-                rejected += 1;
+                match d.stage {
+                    Stage::Run => failed += 1,
+                    _ => rejected += 1,
+                }
             }
-            (Ok(_), "ACCEPT") => checked += 1,
-            // Well typed; the error appears only when the program runs.
-            (Ok(_), "RUNTIME_ERROR") => left_to_run += 1,
+            (Ok(value), "ACCEPT") => {
+                assert!(is_result(&value, expected.unwrap()), "{id}: {value:?}");
+                completed += 1;
+            }
+            // The two syntax vectors describe modules without `main`.
+            (Err(d), "ACCEPT") if expected.is_none() => {
+                assert_eq!((d.stage, d.code), (Stage::Run, Code::UnknownName), "{id}");
+                completed += 1;
+            }
             (result, outcome) => panic!("{id}: expected {outcome}, got {result:?}"),
         }
     }
-    println!(
-        "checked {checked}, rejected {rejected}, well typed with a run-time error {left_to_run}"
-    );
+    println!("completed {completed}, rejected {rejected}, failed {failed}");
+    assert_eq!((completed, rejected, failed), (19, 18, 9), "corpus changed");
+}
+
+/// Resource vectors that run a program under one lowered limit.
+#[test]
+fn run_limit_vectors_match() {
+    for number in 2..=4 {
+        let read = |path: &str| std::fs::read_to_string(root().join(path)).unwrap();
+        let oracle = read(&format!(
+            "test-vectors/expected/MVP-RESOURCE-00{number}.expected.json"
+        ));
+        let request = read(field(&oracle, "input").unwrap());
+        let name = field(&oracle, "limit").unwrap();
+        let value: u64 = field(&request, name).unwrap().parse().unwrap();
+        let mut run_limits = RunLimits::default();
+        match name {
+            "max_loop_iterations" => run_limits.max_loop_iterations = value,
+            "max_call_depth" => run_limits.max_call_depth = value,
+            "max_calls" => run_limits.max_calls = value,
+            _ => panic!("unknown limit {name}"),
+        }
+        let options = Options {
+            run_limits,
+            ..Options::default()
+        };
+        let source = field(&request, "source").unwrap().as_bytes();
+        let d = execute(source, &options).unwrap_err();
+        let limit = d.limit.expect("a limit");
+        assert_eq!((limit.name, limit.configured), (name, value));
+        if field(&oracle, "line").is_some() {
+            assert_matches_oracle(name, &oracle, source, &d);
+        }
+    }
+}
+
+/// `MVP-ICE-001`: an injected compiler failure is neither a result nor a user error.
+#[test]
+fn an_injected_fault_is_an_internal_error() {
+    let read = |path: &str| std::fs::read_to_string(root().join(path)).unwrap();
+    let request = read("test-vectors/mvp/internal/internal_error.inject.json");
+    let oracle = read("test-vectors/expected/MVP-ICE-001.expected.json");
     assert_eq!(
-        (checked, rejected, left_to_run),
-        (9, 18, 2),
-        "corpus changed"
+        field(&request, "fault_point"),
+        Some("assert_invariant_after_type_check")
+    );
+    let source = read(field(&request, "source_path").unwrap());
+    let options = Options {
+        inject_fault: true,
+        ..Options::default()
+    };
+    let d = execute(source.as_bytes(), &options).unwrap_err();
+    assert_eq!(
+        Some(d.code.as_str()),
+        field(&oracle, "expected_diagnostic_code")
+    );
+    let json = d.to_json("t.nx");
+    let stage = format!("\"stage\":\"{}\"", field(&oracle, "stage").unwrap());
+    assert!(json.contains(&stage), "{json}");
+    assert!(
+        !json.contains("injected") && !json.contains(".rs"),
+        "{json}"
     );
 }
 

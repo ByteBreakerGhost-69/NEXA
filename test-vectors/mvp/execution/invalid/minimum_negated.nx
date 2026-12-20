@@ -1,0 +1,3 @@
+module test.minimum_negated;
+fn negate(a: I64) -> I64 { -a }
+fn main() -> I64 { negate(-9223372036854775808) }

@@ -1,0 +1,16 @@
+{
+  "vector_id": "MVP-ARITH-INVALID-005",
+  "input": "test-vectors/mvp/execution/invalid/remainder_by_zero.nx",
+  "tier": "MVP",
+  "category": "execution",
+  "expected_outcome": "RUNTIME_ERROR",
+  "expected_diagnostic_code": "NEXA-ARITH-0002",
+  "expected": {
+    "line": 2,
+    "column": 20,
+    "end_line": 2,
+    "end_column": 25,
+    "program_result": null
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

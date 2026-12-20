@@ -512,6 +512,206 @@
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
       "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-NUM-001",
+      "input": "test-vectors/mvp/numeric/division_rounding.nx",
+      "expected": "test-vectors/expected/MVP-NUM-001.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-NUM-002",
+      "input": "test-vectors/mvp/numeric/minimum_remainder.nx",
+      "expected": "test-vectors/expected/MVP-NUM-002.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-NUM-003",
+      "input": "test-vectors/mvp/numeric/nan_comparisons.nx",
+      "expected": "test-vectors/expected/MVP-NUM-003.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-NUM-004",
+      "input": "test-vectors/mvp/numeric/infinity_and_signed_zero.nx",
+      "expected": "test-vectors/expected/MVP-NUM-004.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-NUM-005",
+      "input": "test-vectors/mvp/numeric/float_overflow.nx",
+      "expected": "test-vectors/expected/MVP-NUM-005.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-NUM-006",
+      "input": "test-vectors/mvp/numeric/rounding_to_even.nx",
+      "expected": "test-vectors/expected/MVP-NUM-006.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-ARITH-INVALID-003",
+      "input": "test-vectors/mvp/execution/invalid/minimum_divided.nx",
+      "expected": "test-vectors/expected/MVP-ARITH-INVALID-003.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "RUNTIME_ERROR",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-ARITH-INVALID-004",
+      "input": "test-vectors/mvp/execution/invalid/minimum_negated.nx",
+      "expected": "test-vectors/expected/MVP-ARITH-INVALID-004.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "RUNTIME_ERROR",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-ARITH-INVALID-005",
+      "input": "test-vectors/mvp/execution/invalid/remainder_by_zero.nx",
+      "expected": "test-vectors/expected/MVP-ARITH-INVALID-005.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "RUNTIME_ERROR",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-EXEC-ORDER-001",
+      "input": "test-vectors/mvp/execution/invalid/first_error_wins.nx",
+      "expected": "test-vectors/expected/MVP-EXEC-ORDER-001.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "RUNTIME_ERROR",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-EXEC-ORDER-002",
+      "input": "test-vectors/mvp/execution/invalid/arguments_before_call.nx",
+      "expected": "test-vectors/expected/MVP-EXEC-ORDER-002.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "RUNTIME_ERROR",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-EXEC-LOGIC-001",
+      "input": "test-vectors/mvp/execution/valid/logic_stops_early.nx",
+      "expected": "test-vectors/expected/MVP-EXEC-LOGIC-001.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-EXEC-CALL-001",
+      "input": "test-vectors/mvp/execution/valid/recursion.nx",
+      "expected": "test-vectors/expected/MVP-EXEC-CALL-001.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-EXEC-FOR-002",
+      "input": "test-vectors/mvp/execution/valid/for_ranges.nx",
+      "expected": "test-vectors/expected/MVP-EXEC-FOR-002.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-EXEC-STRING-001",
+      "input": "test-vectors/mvp/execution/valid/string_equality.nx",
+      "expected": "test-vectors/expected/MVP-EXEC-STRING-001.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-MAIN-INVALID-001",
+      "input": "test-vectors/mvp/execution/invalid/main_with_parameter.nx",
+      "expected": "test-vectors/expected/MVP-MAIN-INVALID-001.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "RUNTIME_ERROR",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-MAIN-INVALID-002",
+      "input": "test-vectors/mvp/execution/invalid/no_main.nx",
+      "expected": "test-vectors/expected/MVP-MAIN-INVALID-002.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "RUNTIME_ERROR",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-RESOURCE-002",
+      "input": "test-vectors/mvp/resources/loop_iterations.request.json",
+      "expected": "test-vectors/expected/MVP-RESOURCE-002.expected.json",
+      "tier": "MVP",
+      "category": "resource_limit",
+      "grammar_version": "0.1",
+      "expected_result": "RUNTIME_ERROR",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-RESOURCE-003",
+      "input": "test-vectors/mvp/resources/call_depth.request.json",
+      "expected": "test-vectors/expected/MVP-RESOURCE-003.expected.json",
+      "tier": "MVP",
+      "category": "resource_limit",
+      "grammar_version": "0.1",
+      "expected_result": "RUNTIME_ERROR",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "MVP-RESOURCE-004",
+      "input": "test-vectors/mvp/resources/call_count.request.json",
+      "expected": "test-vectors/expected/MVP-RESOURCE-004.expected.json",
+      "tier": "MVP",
+      "category": "resource_limit",
+      "grammar_version": "0.1",
+      "expected_result": "RUNTIME_ERROR",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
     }
   ]
 }

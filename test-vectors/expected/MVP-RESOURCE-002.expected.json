@@ -1,0 +1,18 @@
+{
+  "vector_id": "MVP-RESOURCE-002",
+  "input": "test-vectors/mvp/resources/loop_iterations.request.json",
+  "tier": "MVP",
+  "category": "resource_limit",
+  "expected_outcome": "RUNTIME_ERROR",
+  "expected_diagnostic_code": "NEXA-RESOURCE-0001",
+  "expected": {
+    "limit": "max_loop_iterations",
+    "configured_value": 10,
+    "program_result": null,
+    "line": 1,
+    "column": 44,
+    "end_line": 1,
+    "end_column": 64
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

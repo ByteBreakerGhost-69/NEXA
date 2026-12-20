@@ -1,0 +1,16 @@
+{
+  "vector_id": "MVP-EXEC-ORDER-002",
+  "input": "test-vectors/mvp/execution/invalid/arguments_before_call.nx",
+  "tier": "MVP",
+  "category": "execution",
+  "expected_outcome": "RUNTIME_ERROR",
+  "expected_diagnostic_code": "NEXA-ARITH-0001",
+  "expected": {
+    "line": 3,
+    "column": 25,
+    "end_line": 3,
+    "end_column": 48,
+    "program_result": null
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

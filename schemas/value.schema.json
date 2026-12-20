@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nexa.invalid/schemas/value-0.1.schema.json",
+  "title": "NEXA run-time value",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "Unit"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "value"
+      ],
+      "properties": {
+        "type": {
+          "const": "Bool"
+        },
+        "value": {
+          "type": "boolean"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "value"
+      ],
+      "properties": {
+        "type": {
+          "const": "I64"
+        },
+        "value": {
+          "description": "Decimal text, exact.",
+          "type": "string",
+          "pattern": "^-?[0-9]+$"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "value"
+      ],
+      "properties": {
+        "type": {
+          "const": "F64"
+        },
+        "value": {
+          "description": "Shortest decimal text that gives the same F64, or NaN, inf, or -inf.",
+          "type": "string",
+          "pattern": "^(NaN|-?inf|-?[0-9]+(\\.[0-9]+)?(e-?[0-9]+)?)$"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "value"
+      ],
+      "properties": {
+        "type": {
+          "const": "String"
+        },
+        "value": {
+          "type": "string"
+        }
+      }
+    }
+  ]
+}

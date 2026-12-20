@@ -1,0 +1,5 @@
+module test.recursion;
+fn factorial(n: I64) -> I64 {
+  if n < 2 { 1 } else { n * factorial(n - 1) }
+}
+fn main() -> I64 { factorial(20) }

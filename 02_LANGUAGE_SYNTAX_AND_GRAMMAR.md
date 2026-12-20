@@ -81,14 +81,14 @@ string_char      = ? Unicode scalar except quote, backslash, CR, and LF ? ;
 `if condition { then_block } else { else_block }` is an expression in MVP. Both branches are mandatory in expression position and must produce the same type. `if` without `else` is not part of MVP.
 
 ### 4.3 Bounded `for` loop
-`for i in start..end { body }` evaluates `start` and `end` once, requires `I64` bounds, uses a half-open range `[start,end)`, and binds immutable `i: I64`. A range with `end <= start` executes zero iterations. The interpreter enforces a configurable `max_loop_iterations`; exceeding it returns `NEXA-RESOURCE-0001`. No `break`, `continue`, or unbounded `while` exists in MVP.
+`for i in start..end { body }` evaluates `start` and `end` once, requires `I64` bounds, uses a half-open range `[start,end)`, and binds immutable `i: I64`. A range with `end <= start` executes zero iterations. The interpreter enforces a configurable `max_loop_iterations` (PRD 03 section 3.1). No `break`, `continue`, or unbounded `while` exists in MVP.
 
 Because MVP bindings are immutable and programs are pure, a loop body cannot accumulate a value; its only observable results are an early `return`, an error, or a resource limit. Accumulation is expressed with recursion. Mutable bindings would require change control and are not implied by this section.
 
 ### 4.3.1 Entry point and call depth
 - A module is executable when it declares `fn main` with no parameters. Its return type may be any MVP type, and the returned value is the program result. `main` is an ordinary identifier, not a keyword.
 - A module without `main` can be parsed, formatted, and type-checked. Executing it returns `NEXA-NAME-0001` with a `no_location_reason`; `main` with parameters returns `NEXA-TYPE-0001` at the name `main`.
-- Recursion is permitted. The interpreter enforces a configurable `max_call_depth`; exceeding it returns `NEXA-RESOURCE-0001` at the call expression.
+- Recursion is permitted. The interpreter enforces a configurable `max_call_depth` (PRD 03 section 3.1).
 
 ### 4.3.2 Lexical rules: whitespace, comments, keywords
 - Space, tab, CR, and LF separate tokens and are otherwise ignored outside string literals.

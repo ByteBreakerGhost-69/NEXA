@@ -3,7 +3,7 @@ name = "nexa"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
-description = "NEXA compiler front end (milestone M1, in progress)"
+description = "NEXA compiler front end and reference interpreter (milestone M2, in progress)"
 publish = false
 
 [dependencies]

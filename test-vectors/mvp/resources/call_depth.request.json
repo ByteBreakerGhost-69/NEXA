@@ -1,0 +1,7 @@
+{
+  "source": "module test.depth; fn f(n: I64) -> I64 { f(n + 1) } fn main() -> I64 { f(0) }",
+  "configured_limits": {
+    "max_call_depth": 50
+  },
+  "test_action": "run"
+}

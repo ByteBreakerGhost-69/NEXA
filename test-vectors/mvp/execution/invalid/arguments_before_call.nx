@@ -1,0 +1,3 @@
+module test.arguments;
+fn f(a: I64, b: I64) -> I64 { 1 / 0 }
+fn main() -> I64 { f(1, 9223372036854775807 + 1) }

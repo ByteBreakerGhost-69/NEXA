@@ -1,19 +1,23 @@
-//! NEXA compiler front end for grammar v0.1 (PRD 02).
+//! NEXA compiler front end and reference interpreter for grammar v0.1 (PRD 02).
 //!
-//! Lexing and parsing are local and deterministic: no model, network, or file access.
+//! Everything here is local and deterministic: no model, network, or file access.
 
 pub mod ast;
 mod check;
 pub mod diagnostic;
+mod execute;
 mod format;
 pub mod hir;
+mod interpret;
 mod json;
 mod lex;
 mod parse;
 
 pub use check::check;
 pub use diagnostic::{Code, Diagnostic, Location, Span, Stage};
+pub use execute::execute;
 pub use format::format;
+pub use interpret::{VALUE_SCHEMA_VERSION, Value};
 pub use parse::parse;
 
 pub const GRAMMAR_VERSION: &str = "0.1";
@@ -45,10 +49,35 @@ impl Default for Limits {
     }
 }
 
+/// Limits on running a program (PRD 03 section 3.1).
+#[derive(Clone, Copy, Debug)]
+pub struct RunLimits {
+    pub max_loop_iterations: u64,
+    pub max_calls: u64,
+    pub max_call_depth: u64,
+    pub max_evaluation_depth: u64,
+    pub max_variables: u64,
+}
+
+impl Default for RunLimits {
+    fn default() -> Self {
+        RunLimits {
+            max_loop_iterations: 100_000_000,
+            max_calls: 100_000_000,
+            max_call_depth: 10_000,
+            max_evaluation_depth: 100_000,
+            max_variables: 10_000_000,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Options<'o> {
     pub grammar_version: &'o str,
     pub limits: Limits,
+    pub run_limits: RunLimits,
+    /// Test harness only: fails on purpose after type checking (`MVP-ICE-001`).
+    pub inject_fault: bool,
 }
 
 impl Default for Options<'_> {
@@ -56,6 +85,8 @@ impl Default for Options<'_> {
         Options {
             grammar_version: GRAMMAR_VERSION,
             limits: Limits::default(),
+            run_limits: RunLimits::default(),
+            inject_fault: false,
         }
     }
 }

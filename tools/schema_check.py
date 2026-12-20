@@ -118,7 +118,7 @@ SUFFIX_TO_SCHEMA = {
 
 
 def main():
-    names = [*SUFFIX_TO_SCHEMA.values(), "ast", "hir"]
+    names = [*SUFFIX_TO_SCHEMA.values(), "ast", "hir", "value"]
     schemas = {name: load(f"schemas/{name}.schema.json") for name in names}
     failures = checked = 0
 
@@ -143,16 +143,16 @@ def main():
     print(f"{checked} schema fixtures checked")
 
     if len(sys.argv) > 1:
-        counts = {"ast": 0, "hir": 0, "diagnostics": 0}
+        counts = {"ast": 0, "hir": 0, "result": 0, "diagnostics": 0}
         for path in sorted(vectors.glob("mvp/**/*.nx")):
-            for command, result in (("parse", "ast"), ("check", "hir")):
+            for command, result in (("parse", "ast"), ("check", "hir"), ("run", "result")):
                 arguments = [Path(sys.argv[1]).resolve(), command, path.as_posix()]
                 output = json.loads(subprocess.run(arguments, capture_output=True).stdout)
                 for name, version in output["schema_versions"].items():
                     expected = f"https://nexa.invalid/schemas/{name}-{version}.schema.json"
                     assert schemas[name]["$id"] == expected, f"{name} schema version {version}"
                 if result in output:
-                    check(path, output[result], result, True)
+                    check(path, output[result], "value" if result == "result" else result, True)
                     counts[result] += 1
                 for diagnostic in output.get("diagnostics", []):
                     check(path, diagnostic, "diagnostic", True)

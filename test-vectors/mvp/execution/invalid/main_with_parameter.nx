@@ -1,0 +1,2 @@
+module test.main_parameter;
+fn main(a: I64) -> I64 { a }

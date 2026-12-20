@@ -1,0 +1,2 @@
+module test.no_main;
+fn helper() -> I64 { 1 }

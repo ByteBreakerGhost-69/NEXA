@@ -1,0 +1,4 @@
+module test.division;
+fn main() -> Bool {
+  -7 / 2 == -3 and 7 / -2 == -3 and -7 % 2 == -1 and 7 % -2 == 1
+}

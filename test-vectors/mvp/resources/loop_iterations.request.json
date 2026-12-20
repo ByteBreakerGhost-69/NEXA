@@ -1,0 +1,7 @@
+{
+  "source": "module test.loop_limit; fn main() -> I64 { for i in 0..1000 { } 0 }",
+  "configured_limits": {
+    "max_loop_iterations": 10
+  },
+  "test_action": "run"
+}

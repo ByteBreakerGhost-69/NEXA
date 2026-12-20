@@ -1,0 +1,13 @@
+{
+  "vector_id": "MVP-NUM-001",
+  "input": "test-vectors/mvp/numeric/division_rounding.nx",
+  "tier": "MVP",
+  "category": "execution",
+  "expected_outcome": "ACCEPT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "program_result": true,
+    "artifact_emitted": true
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

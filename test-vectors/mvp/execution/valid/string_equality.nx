@@ -1,0 +1,2 @@
+module test.strings;
+fn main() -> Bool { "a\n" != "a" and "\\" == "\\" and "é" == "é" }

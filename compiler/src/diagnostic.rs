@@ -26,10 +26,13 @@ pub enum Code {
     LiteralOutOfRange,
     UnsupportedFeature,
     ResourceLimit,
+    ArithmeticOverflow,
+    DivisionByZero,
+    Internal,
 }
 
 impl Code {
-    pub const ALL: [Code; 9] = [
+    pub const ALL: [Code; 12] = [
         Code::InvalidToken,
         Code::Parse,
         Code::DuplicateDeclaration,
@@ -39,6 +42,9 @@ impl Code {
         Code::LiteralOutOfRange,
         Code::UnsupportedFeature,
         Code::ResourceLimit,
+        Code::ArithmeticOverflow,
+        Code::DivisionByZero,
+        Code::Internal,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -52,6 +58,9 @@ impl Code {
             Code::LiteralOutOfRange => "NEXA-TYPE-0005",
             Code::UnsupportedFeature => "NEXA-FEATURE-0001",
             Code::ResourceLimit => "NEXA-RESOURCE-0001",
+            Code::ArithmeticOverflow => "NEXA-ARITH-0001",
+            Code::DivisionByZero => "NEXA-ARITH-0002",
+            Code::Internal => "NEXA-INTERNAL-0001",
         }
     }
 }
@@ -63,6 +72,8 @@ pub enum Stage {
     Parse,
     NameResolution,
     TypeCheck,
+    AfterTypeCheck,
+    Run,
 }
 
 impl Stage {
@@ -73,6 +84,8 @@ impl Stage {
             Stage::Parse => "parse",
             Stage::NameResolution => "name_resolution",
             Stage::TypeCheck => "type_check",
+            Stage::AfterTypeCheck => "after_type_check",
+            Stage::Run => "run",
         }
     }
 }

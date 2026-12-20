@@ -3,7 +3,7 @@
 Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not listed are `NOT_STARTED`. For requirements about documents, `ASSUMED` means reviewed but not covered by an automated check.
 
 **M1:** exited on 2026-12-20; see `M1_EXIT_RECORD.md`. **M0:** exited on 2026-12-20; see `M0_EXIT_RECORD.md`.
-**Active milestone:** M2. **Done:** slice 1, type checker and HIR. **Next:** slice 2, interpreter; then slice 3, network-blocked CI and exit review.
+**Active milestone:** M2. **Done:** slice 1, type checker and HIR; slice 2, interpreter. **Next:** slice 3, network-blocked CI and exit review.
 
 | Requirement ID | Implementation status | Verification/evidence status | Source files | Test/evidence references | Command execution | Last checked | Notes/limitations |
 |---|---|---|---|---|---|---|---|
@@ -46,6 +46,17 @@ Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not list
 | TYPE-002 | IMPLEMENTED | TESTED | `compiler/src/check.rs` | `check.rs`, `corpus.rs` | RUN | 2026-12-20 | There are no implicit conversions at all. |
 | SEM-009 | IMPLEMENTED | TESTED | `compiler/src/check.rs` | `MVP-BIND-*` vectors, `check.rs` | RUN | 2026-12-20 | Reassignment is a syntax error in grammar v0.1. |
 | IR-001 | IMPLEMENTED | TESTED | `compiler/src/hir.rs` | `tools/schema_check.py` | RUN | 2026-12-20 | Schemas `ast` and `hir`, version 0.1. |
+| SEM-001 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs` | `MVP-EXEC-ORDER-*`, `run.rs`, `oracle.rs` | RUN | 2026-12-20 | — |
+| SEM-002 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs` | `MVP-ARITH-*`, `run.rs`, `oracle.rs` | RUN | 2026-12-20 | — |
+| SEM-003 | IN_PROGRESS | TESTED | `compiler/src/interpret.rs` | `run.rs` | RUN | 2026-12-20 | MVP part: typed run-time errors. `Option` and `Result` arrive in Preview 1. |
+| SEM-007 | IMPLEMENTED | TESTED | `compiler/src/execute.rs` | `MVP-ICE-001`, `corpus.rs` | RUN | 2026-12-20 | A panic becomes `NEXA-INTERNAL-0001`. Running out of memory still ends the process. |
+| NUM-001 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs` | `MVP-NUM-*`, `run.rs`, `oracle.rs` | RUN | 2026-12-20 | — |
+| RT-001 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs` | `corpus.rs`, `oracle.rs` | RUN | 2026-12-20 | See the backend comparison below. |
+| MVP-002 | IMPLEMENTED | TESTED | `compiler/src/lex.rs` | `MVP-FEATURE-INVALID-001`, `syntax.rs` | RUN | 2026-12-20 | — |
+
+## Interpreter evidence
+- 1,000,000 random well-typed programs gave the same value, or the same error at the same place, as a second evaluator in `compiler/tests/oracle.rs` (`NEXA_FUZZ_ITERATIONS=1000000`, `NEXA_FUZZ_SEED=2026`). The second evaluator has the same author.
+- A one-off comparison, not in this repository, compiled 250 such programs with the M0.2 Cranelift and LLVM `-O2` prototypes and ran them. All 250 agreed with the interpreter on both backends, including 83 errors and their positions.
 
 ## Commands
 From `compiler/`: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`.

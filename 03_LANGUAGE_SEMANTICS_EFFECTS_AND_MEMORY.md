@@ -33,6 +33,22 @@ These IDs are references to PRD 36; PRD 36 is the sole normative source. Legacy 
 - Function bodies return the tail expression; explicit `return` is allowed with a type-consistent value.
 - `Result`/`Option`, user-defined records/enums, and mutable bindings are outside MVP unless a later release manifest explicitly includes them.
 
+### 3.1 Execution limits (normative)
+Exceeding a limit ends the program with `NEXA-RESOURCE-0001`, with `data.limit` and `data.configured_value`. Every limit is a count, so the outcome does not depend on the machine.
+
+| Limit | Counts | Reported at |
+|---|---|---|
+| `max_loop_iterations` | Iterations of all loops during the whole run | The `for` statement |
+| `max_calls` | Function calls during the whole run, without `main` | The call expression |
+| `max_call_depth` | Function calls in progress, without `main` | The call expression |
+| `max_evaluation_depth` | Expressions and blocks in progress, in all active calls. It bounds the stack, which call depth alone does not. | The expression or block |
+| `max_variables` | Variables and parameters of all functions in progress. It bounds memory. | The call expression, or the name `main` |
+
+Loops and calls are the only ways to repeat work, so the first two limits bound the length of every run.
+
+### 3.2 Outcome of a run (normative)
+A run ends in exactly one of three ways: a value of the return type of `main`, a diagnostic about the program, or `NEXA-INTERNAL-0001` when the compiler itself fails. A failure is never reported as a value, and no partial result accompanies an error.
+
 ## 4. Effects and optimizer boundary
 MVP programs are treated as pure except for interpreter-level output in the CLI harness. Observable effects (`IO`, `State`, `Random`, `Device`, `Async`, `Unsafe`, `Foreign`) are introduced only in their assigned later milestone. An optimizer may not reorder observable effects. A pure MVP function has an empty effect set by definition.
 

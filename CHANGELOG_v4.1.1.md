@@ -56,5 +56,10 @@ See the due dates in `ADR/README.md`.
 - Type checker, typed HIR, `schemas/hir.schema.json`, and the `nexa check` development command.
 - Nine MVP vectors for bindings, imports, literals, and conversions.
 
+## Added in M2 slice 2
+- PRD 03 sections 3.1 and 3.2: execution limits and the three outcomes of a run.
+- Interpreter, `schemas/value.schema.json`, and the `nexa run` development command.
+- Twenty MVP vectors for arithmetic, order, calls, limits, and the entry point. Sidecars may state `no_location`.
+
 ## Known issues not addressed
 `schemas/ir-envelope.schema.json` still lists HIR as a level, but cannot hold literal values or symbols. HIR uses its own schema; the envelope is to be revised for MIR in M6. M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `currency_implicit.nx` omits a return type; `NUM-006` is scheduled at M12.

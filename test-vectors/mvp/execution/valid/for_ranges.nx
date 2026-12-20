@@ -1,0 +1,7 @@
+module test.ranges;
+fn main() -> I64 {
+  for i in 2..2 { return 1; }
+  for i in 5..-5 { return 2; }
+  for i in -3..9 { return i; }
+  0
+}
