@@ -37,5 +37,9 @@ Grammar v0.1 has no released implementation, so no source migration is needed. R
 - PRD 02 section 6.1: canonical style for grammar v0.1.
 - Formatter and the `nexa fmt` development command, which prints to standard output.
 
+## Added in M1 slice 3
+- `schemas/ast.schema.json` and the fixtures `SCHEMA-DIAG-VALID-001` and `SCHEMA-DIAG-INVALID-002`.
+- Deterministic fuzz tests in `compiler/tests/fuzz.rs`.
+
 ## Known issues not addressed
 M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `currency_implicit.nx` omits a return type; `NUM-006` is scheduled at M12.

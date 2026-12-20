@@ -7,10 +7,10 @@ Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not list
 | Requirement ID | Implementation status | Verification/evidence status | Source files | Test/evidence references | Command execution | Last checked | Notes/limitations |
 |---|---|---|---|---|---|---|---|
 | SYN-001 | IMPLEMENTED | TESTED | PRD 02; `compiler/src/parse.rs` | `corpus.rs`, `syntax.rs` | RUN | 2026-12-20 | Grammar v0.1 only. |
-| SYN-002 | IMPLEMENTED | TESTED | `compiler/src/parse.rs` | `tree_serialization_is_exact_and_repeatable` | RUN | 2026-12-20 | Holds while `max_parse_time_ms` is off, which is the default. |
-| SYN-003 | IMPLEMENTED | TESTED | `compiler/src/ast.rs` | `spans_nest`, `tree_serialization_is_exact_and_repeatable` | RUN | 2026-12-20 | The AST JSON has no published schema. |
+| SYN-002 | IMPLEMENTED | TESTED | `compiler/src/parse.rs` | `syntax.rs`, `fuzz.rs` | RUN | 2026-12-20 | Holds while `max_parse_time_ms` is off, which is the default. |
+| SYN-003 | IMPLEMENTED | TESTED | `compiler/src/ast.rs` | `spans_nest`, `tools/schema_check.py` | RUN | 2026-12-20 | Output matches `schemas/ast.schema.json`. |
 | SYN-004 | IMPLEMENTED | TESTED | `compiler/src/parse.rs` | `parser_matches_every_mvp_source_vector` | RUN | 2026-12-20 | Rejected source returns no tree. |
-| SYN-005 | IMPLEMENTED | TESTED | `compiler/src/format.rs` | `compiler/tests/format.rs` | RUN | 2026-12-20 | Long lines are not wrapped. Meaning is checked on the syntax tree; there is no interpreter yet. |
+| SYN-005 | IMPLEMENTED | TESTED | `compiler/src/format.rs` | `format.rs`, `fuzz.rs` | RUN | 2026-12-20 | Long lines are not wrapped. Meaning is checked on the syntax tree; there is no interpreter yet. |
 | SYN-006 | IMPLEMENTED | TESTED | `compiler/src/lex.rs` | `syntax.rs` | RUN | 2026-12-20 | — |
 | SYN-008 | IMPLEMENTED | TESTED | `compiler/src/` | `cargo test --offline` | RUN | 2026-12-20 | The library opens no file or network connection; network access was not blocked during the test. |
 | DIAG-001 | IMPLEMENTED | TESTED | `compiler/src/diagnostic.rs` | `every_emitted_code_is_registered` | RUN | 2026-12-20 | — |

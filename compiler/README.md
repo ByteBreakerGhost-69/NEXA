@@ -8,4 +8,10 @@ cargo run -- fmt ../examples/mvp/arithmetic.nx     # formatted source; the file 
 cargo test
 ```
 
+A longer fuzz run, in PowerShell:
+
+```
+$env:NEXA_FUZZ_ITERATIONS = 1000000; $env:NEXA_FUZZ_SEED = 2; cargo test --release --test fuzz
+```
+
 Exit codes: 0 success, 1 source diagnostic, 2 usage or I/O error. This command is a development harness, not the command line of PRD 32.

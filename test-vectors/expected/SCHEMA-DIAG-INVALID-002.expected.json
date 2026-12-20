@@ -1,0 +1,13 @@
+{
+  "vector_id": "SCHEMA-DIAG-INVALID-002",
+  "input": "test-vectors/schema-invalid/diagnostic_with_span_and_reason.diagnostic.json",
+  "tier": "MVP",
+  "category": "schema_negative",
+  "expected_outcome": "REJECT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "schema": "diagnostic.schema.json",
+    "rule": "error must not have both primary_span and no_location_reason"
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

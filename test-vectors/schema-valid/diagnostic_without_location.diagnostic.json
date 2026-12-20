@@ -1,0 +1,7 @@
+{
+  "code": "NEXA-FEATURE-0001",
+  "severity": "error",
+  "stage": "configuration",
+  "message": "Unsupported grammar version '0.2'",
+  "no_location_reason": "The grammar version is configured outside the source"
+}

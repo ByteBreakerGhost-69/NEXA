@@ -402,6 +402,26 @@
       "grammar_version": "0.1",
       "expected_result": "REJECT",
       "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "SCHEMA-DIAG-VALID-001",
+      "input": "test-vectors/schema-valid/diagnostic_without_location.diagnostic.json",
+      "expected": "test-vectors/expected/SCHEMA-DIAG-VALID-001.expected.json",
+      "tier": "MVP",
+      "category": "schema_positive",
+      "grammar_version": "schema-fixture-1.0",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+    },
+    {
+      "vector_id": "SCHEMA-DIAG-INVALID-002",
+      "input": "test-vectors/schema-invalid/diagnostic_with_span_and_reason.diagnostic.json",
+      "expected": "test-vectors/expected/SCHEMA-DIAG-INVALID-002.expected.json",
+      "tier": "MVP",
+      "category": "schema_negative",
+      "grammar_version": "0.1",
+      "expected_result": "REJECT",
+      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
     }
   ]
 }

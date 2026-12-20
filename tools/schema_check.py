@@ -1,4 +1,4 @@
-"""Validate the schema fixtures and real compiler diagnostics against schemas/.
+"""Validate the schema fixtures and real compiler output against schemas/.
 
 Implements only the JSON Schema keywords those schemas use, and stops on any
 other keyword instead of ignoring it.
@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 TYPES = {"object": dict, "array": list, "string": str, "null": type(None), "boolean": bool}
-ANNOTATIONS = {"$schema", "$id", "$comment", "title", "description"}
+ANNOTATIONS = {"$schema", "$id", "$comment", "$defs", "title", "description"}
 
 
 def has_type(value, name):
@@ -27,8 +27,9 @@ def same(a, b):
     return type(a) is type(b) and a == b
 
 
-def errors(value, schema, at="$"):
+def errors(value, schema, root=None, at="$"):
     """Returns a list of violations; empty means valid."""
+    root = root or schema
     if isinstance(schema, bool):
         return [] if schema else [f"{at}: not allowed"]
     found = []
@@ -40,6 +41,9 @@ def errors(value, schema, at="$"):
     for key, rule in schema.items():
         if key in ANNOTATIONS or key in ("then", "else"):
             continue
+        elif key == "$ref":
+            definition = rule.removeprefix("#/$defs/")
+            found += errors(value, root["$defs"][definition], root, at)
         elif key == "type":
             names = rule if isinstance(rule, list) else [rule]
             require(any(has_type(value, n) for n in names), f"is not {rule}")
@@ -49,15 +53,15 @@ def errors(value, schema, at="$"):
             require(same(value, rule), f"is not {rule!r}")
         elif key == "allOf":
             for part in rule:
-                found += errors(value, part, at)
+                found += errors(value, part, root, at)
         elif key in ("anyOf", "oneOf"):
-            count = sum(not errors(value, part, at) for part in rule)
+            count = sum(not errors(value, part, root, at) for part in rule)
             require(count == 1 if key == "oneOf" else count >= 1, f"{count} {key} branches match")
         elif key == "not":
-            require(errors(value, rule, at), "matches a forbidden schema")
+            require(errors(value, rule, root, at), "matches a forbidden schema")
         elif key == "if":
-            branch = "else" if errors(value, rule, at) else "then"
-            found += errors(value, schema.get(branch, True), at)
+            branch = "else" if errors(value, rule, root, at) else "then"
+            found += errors(value, schema.get(branch, True), root, at)
         elif key in ("required", "properties", "additionalProperties"):
             if not isinstance(value, dict):
                 continue
@@ -66,16 +70,16 @@ def errors(value, schema, at="$"):
                     require(name in value, f"lacks {name}")
             elif key == "properties":
                 for name in rule.keys() & value.keys():
-                    found += errors(value[name], rule[name], f"{at}.{name}")
+                    found += errors(value[name], rule[name], root, f"{at}.{name}")
             else:
                 for name in value.keys() - schema.get("properties", {}).keys():
-                    found += errors(value[name], rule, f"{at}.{name}")
+                    found += errors(value[name], rule, root, f"{at}.{name}")
         elif key in ("items", "minItems", "maxItems", "uniqueItems"):
             if not isinstance(value, list):
                 continue
             if key == "items":
                 for i, item in enumerate(value):
-                    found += errors(item, rule, f"{at}[{i}]")
+                    found += errors(item, rule, root, f"{at}[{i}]")
             elif key == "uniqueItems":
                 keys = [json.dumps(v, sort_keys=True) for v in value]
                 require(not rule or len(set(keys)) == len(keys), "has duplicate items")
@@ -114,7 +118,8 @@ SUFFIX_TO_SCHEMA = {
 
 
 def main():
-    schemas = {name: load(f"schemas/{name}.schema.json") for name in SUFFIX_TO_SCHEMA.values()}
+    names = [*SUFFIX_TO_SCHEMA.values(), "ast"]
+    schemas = {name: load(f"schemas/{name}.schema.json") for name in names}
     failures = checked = 0
 
     def check(label, value, schema, valid):
@@ -138,13 +143,18 @@ def main():
     print(f"{checked} schema fixtures checked")
 
     if len(sys.argv) > 1:
-        checked = 0
+        trees = diagnostics = 0
         for path in sorted(vectors.glob("mvp/**/*.nx")):
-            run = subprocess.run([Path(sys.argv[1]).resolve(), "parse", path.as_posix()], capture_output=True)
-            for diagnostic in json.loads(run.stdout).get("diagnostics", []):
+            command = [Path(sys.argv[1]).resolve(), "parse", path.as_posix()]
+            output = json.loads(subprocess.run(command, capture_output=True).stdout)
+            if output["status"] == "parsed":
+                check(path, output["ast"], "ast", True)
+                trees += 1
+            for diagnostic in output.get("diagnostics", []):
                 check(path, diagnostic, "diagnostic", True)
-        assert checked, "the compiler produced no diagnostics"
-        print(f"{checked} compiler diagnostics checked")
+                diagnostics += 1
+        assert trees and diagnostics, "the compiler produced no output to check"
+        print(f"{trees} syntax trees and {diagnostics} compiler diagnostics checked")
     print("FAILED" if failures else "OK")
     return bool(failures)
 

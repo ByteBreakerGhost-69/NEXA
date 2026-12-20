@@ -1,0 +1,13 @@
+{
+  "vector_id": "SCHEMA-DIAG-VALID-001",
+  "input": "test-vectors/schema-valid/diagnostic_without_location.diagnostic.json",
+  "tier": "MVP",
+  "category": "schema_positive",
+  "expected_outcome": "ACCEPT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "schema": "diagnostic.schema.json",
+    "rule": "error may give no_location_reason instead of primary_span"
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

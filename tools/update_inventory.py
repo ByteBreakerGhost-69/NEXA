@@ -51,6 +51,7 @@ def main():
     manifest = read_json(MANIFEST)
     manifest.update(
         registered_test_vector_count=vector_count,
+        schema_count=sum(f.startswith("schemas/") for f in files),
         markdown_document_count=sum(f.endswith(".md") for f in files),
         content_file_count_excluding_manifest_and_checksums=len(content),
         content_files_excluding_manifest_and_checksums=content,
