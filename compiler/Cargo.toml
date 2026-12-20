@@ -8,6 +8,7 @@ edition = "2024"
 rust-version = "1.100"
 description = "NEXA compiler front end and reference interpreter (milestone M2, in progress)"
 publish = false
+license-file = "../LICENSE"
 
 [dependencies]
 unicode-ident = "1.0.27"

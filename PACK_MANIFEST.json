@@ -65,7 +65,7 @@
   "registered_test_vector_count": 72,
   "schema_count": 10,
   "markdown_document_count": 75,
-  "content_file_count_excluding_manifest_and_checksums": 259,
+  "content_file_count_excluding_manifest_and_checksums": 260,
   "content_files_excluding_manifest_and_checksums": [
     ".gitattributes",
     ".gitignore",
@@ -138,6 +138,7 @@
     "ID_MIGRATION_MAP_v4.1.md",
     "IMPLEMENTATION_STATUS.md",
     "IMPLEMENTATION_STATUS_TEMPLATE.md",
+    "LICENSE",
     "M0_EXIT_RECORD.md",
     "M1_EXIT_RECORD.md",
     "M2_EXIT_RECORD.md",

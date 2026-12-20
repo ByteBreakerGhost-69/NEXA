@@ -56,5 +56,7 @@ None known.
 ## After this record
 Commit `853ca29` added the interactive session (PRD 32 section 6.1) at the project owner's request. All checks, then 99 tests, passed on it in [GitHub Actions](https://github.com/ByteBreakerGhost-69/NEXA/actions/runs/50576925774).
 
+A `LICENSE` file was added on 2026-12-20: all rights reserved. Others may read the code but still may not use it without permission.
+
 ## Next
 M3, domain types. ADR-003 (memory model) and ADR-008 (array representation) need prototypes before it starts.

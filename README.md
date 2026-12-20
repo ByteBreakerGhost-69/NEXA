@@ -61,3 +61,6 @@ Corrects MVP source spans, completes grammar v0.1, adds execution vectors, and d
 5. Record actual commands and outcomes. Do not claim tests or proofs from expected-output files alone.
 
 This pack is a specification, not proof that any implementation, benchmark, or formal proof exists.
+
+## License
+Copyright (c) 2026 ByteBreakerGhost-69. All rights reserved. The repository may be read, but using, changing, or distributing it needs written permission; see `LICENSE`. Third-party packages keep their own licenses.

@@ -71,6 +71,7 @@ See the due dates in `ADR/README.md`.
 ## Added after M2
 - Interactive `nexa` session (PRD 32 section 6.1), requested by the project owner ahead of M10, and ADR-015 for its terminal library. The command is now the separate package `compiler/cli/`.
 - A host can stop a run (PRD 03 section 3.1).
+- `LICENSE`: all rights reserved, by decision of the project owner.
 
 ## Known issues not addressed
 `schemas/ir-envelope.schema.json` still lists HIR as a level, but cannot hold literal values or symbols. HIR uses its own schema; the envelope is to be revised for MIR in M6. M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `currency_implicit.nx` omits a return type; `NUM-006` is scheduled at M12.
