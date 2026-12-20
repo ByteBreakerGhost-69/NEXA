@@ -2,7 +2,7 @@
 
 Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not listed are `NOT_STARTED`.
 
-**Active milestone:** M1. **Done:** slice 1, lexer and parser; slice 2, formatter (`compiler/`). **Next:** slice 3, fuzzing and exit review.
+**M1:** implemented; see `M1_EXIT_RECORD.md`, which awaits the project owner's acceptance. **Next:** M0.2, backend comparison; M2 may not start before M0 exits.
 
 | Requirement ID | Implementation status | Verification/evidence status | Source files | Test/evidence references | Command execution | Last checked | Notes/limitations |
 |---|---|---|---|---|---|---|---|

@@ -64,8 +64,8 @@
   },
   "registered_test_vector_count": 42,
   "schema_count": 7,
-  "markdown_document_count": 61,
-  "content_file_count_excluding_manifest_and_checksums": 172,
+  "markdown_document_count": 62,
+  "content_file_count_excluding_manifest_and_checksums": 173,
   "content_files_excluding_manifest_and_checksums": [
     ".gitattributes",
     ".gitignore",
@@ -128,6 +128,7 @@
     "ID_MIGRATION_MAP_v4.1.md",
     "IMPLEMENTATION_STATUS.md",
     "IMPLEMENTATION_STATUS_TEMPLATE.md",
+    "M1_EXIT_RECORD.md",
     "README.md",
     "REQUIREMENTS_TRACEABILITY.md",
     "examples/mvp/arithmetic.nx",
