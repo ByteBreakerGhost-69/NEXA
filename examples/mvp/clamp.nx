@@ -1,0 +1,5 @@
+module demo.clamp;
+fn clamp(value: F64, low: F64, high: F64) -> F64 {
+  if value < low { low } else { if value > high { high } else { value } }
+}
+fn main() -> F64 { clamp(5.0, 0.0, 4.0) }

@@ -251,7 +251,7 @@ fn every_parsable_corpus_file_can_be_formatted() {
         }
     }
     // The duplicate function is in neither group: parsing rejects it, formatting does not.
-    assert_eq!((formatted, refused), (37, 8));
+    assert_eq!((formatted, refused), (38, 8));
 }
 
 #[test]

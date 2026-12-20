@@ -35,6 +35,32 @@ Human-friendly output by default; machine-readable JSON on request. Secrets are 
 ## 5. Acceptance criteria
 Fresh project can be initialized, checked, built, run, and tested from CLI. JSON schema is documented. Exit codes are stable and tested.
 
+## 6. MVP command line (normative)
+The project owner requested a usable command line with the MVP, ahead of CLI-001 and CLI-002 in M14. It covers single files only: no manifest, project creation, build, or packages.
+
+| Command | Effect |
+|---|---|
+| `nexa run FILE` | Runs the program and prints the value of `main` |
+| `nexa check FILE...` | Reports syntax, name, and type errors |
+| `nexa fmt FILE...` | Rewrites files in the standard style. `--check` only reports; `--stdout` prints instead |
+| `nexa parse FILE` | Prints the syntax tree as JSON |
+
+`--json` prints one line of JSON per file, described by `schemas/cli-output.schema.json`. `--limit NAME=NUMBER` changes a limit of PRD 02 section 5.2 or PRD 03 section 3.1. `FILE` may be `-` for standard input. Values go to standard output and messages to standard error.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Success |
+| 1 | Syntax or name error, or a file not in the standard style with `fmt --check` |
+| 2 | Wrong usage or configuration |
+| 3 | Type error |
+| 4 | Run-time error or execution limit |
+| 5 | A file cannot be read or written |
+| 70 | Internal failure |
+
+With several files, the code is that of the first file that failed. Other codes are reserved for the categories of section 3.
+
+Text shown from source files has control and text-direction characters replaced. `fmt` replaces a file in one step and leaves invalid or read-only files unchanged.
+
 ## V4 requirement additions
 
 | ID | Priority | Requirement | Acceptance evidence |

@@ -62,10 +62,10 @@
     "SHOULD": 13,
     "COULD": 9
   },
-  "registered_test_vector_count": 71,
-  "schema_count": 9,
+  "registered_test_vector_count": 72,
+  "schema_count": 10,
   "markdown_document_count": 73,
-  "content_file_count_excluding_manifest_and_checksums": 254,
+  "content_file_count_excluding_manifest_and_checksums": 257,
   "content_files_excluding_manifest_and_checksums": [
     ".gitattributes",
     ".gitignore",
@@ -142,9 +142,11 @@
     "README.md",
     "REQUIREMENTS_TRACEABILITY.md",
     "examples/mvp/arithmetic.nx",
+    "examples/mvp/clamp.nx",
     "examples/preview2/intent_forecast.draft.nx",
     "schemas/agent-request.schema.json",
     "schemas/ast.schema.json",
+    "schemas/cli-output.schema.json",
     "schemas/diagnostic.schema.json",
     "schemas/hir.schema.json",
     "schemas/intent.schema.json",
@@ -192,6 +194,7 @@
     "test-vectors/expected/MVP-DECL-INVALID-001.expected.json",
     "test-vectors/expected/MVP-DECL-INVALID-002.expected.json",
     "test-vectors/expected/MVP-EXAMPLE-001.expected.json",
+    "test-vectors/expected/MVP-EXAMPLE-002.expected.json",
     "test-vectors/expected/MVP-EXEC-CALL-001.expected.json",
     "test-vectors/expected/MVP-EXEC-F64-DIV-001.expected.json",
     "test-vectors/expected/MVP-EXEC-FOR-001.expected.json",
@@ -322,5 +325,5 @@
     "test-vectors/schema-valid/diagnostic_without_location.diagnostic.json",
     "test-vectors/schema-valid/requirement_deferred_valid.requirement.json"
   ],
-  "checksum_policy": "SHA256SUMS.txt covers every pack file except itself; PACK_MANIFEST.json is included. compiler/ and tools/ are tracked by Git only."
+  "checksum_policy": "SHA256SUMS.txt covers every pack file except itself; PACK_MANIFEST.json is included. compiler/, tools/, and .github/ are tracked by Git only."
 }

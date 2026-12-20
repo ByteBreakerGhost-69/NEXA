@@ -12,13 +12,16 @@ mod interpret;
 mod json;
 mod lex;
 mod parse;
+mod report;
 
 pub use check::check;
 pub use diagnostic::{Code, Diagnostic, Location, Span, Stage};
 pub use execute::execute;
 pub use format::format;
 pub use interpret::{VALUE_SCHEMA_VERSION, Value};
+pub use json::string as write_json_string;
 pub use parse::parse;
+pub use report::render;
 
 pub const GRAMMAR_VERSION: &str = "0.1";
 pub const PARSER_VERSION: &str = env!("CARGO_PKG_VERSION");

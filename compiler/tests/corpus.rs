@@ -91,6 +91,7 @@ fn is_result(value: &Value, expected: &str) -> bool {
     match value {
         Value::Bool(value) => value.to_string() == expected,
         Value::I64(value) => value.to_string() == expected,
+        Value::F64(value) => format!("{value:?}") == expected,
         _ => false,
     }
 }
@@ -129,7 +130,7 @@ fn every_mvp_source_vector_has_its_expected_outcome() {
         }
     }
     println!("completed {completed}, rejected {rejected}, failed {failed}");
-    assert_eq!((completed, rejected, failed), (19, 18, 9), "corpus changed");
+    assert_eq!((completed, rejected, failed), (20, 18, 9), "corpus changed");
 }
 
 /// Resource vectors that run a program under one lowered limit.

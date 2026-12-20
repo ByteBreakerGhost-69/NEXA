@@ -61,5 +61,11 @@ See the due dates in `ADR/README.md`.
 - Interpreter, `schemas/value.schema.json`, and the `nexa run` development command.
 - Twenty MVP vectors for arithmetic, order, calls, limits, and the entry point. Sidecars may state `no_location`.
 
+## Added in M2 slice 3
+- The `nexa` command (PRD 32 section 6), requested by the project owner ahead of M14. CLI-001 and CLI-002 stay in M14: projects, builds, and packages are not covered.
+- `schemas/cli-output.schema.json`.
+- `tools/run_checks.py` and a GitHub Actions workflow, with one job that has no network.
+- `evidence_kind` in the vector registry now says how each input is tested. The PRD 33 MVP example is tested as `examples/mvp/clamp.nx`.
+
 ## Known issues not addressed
 `schemas/ir-envelope.schema.json` still lists HIR as a level, but cannot hold literal values or symbols. HIR uses its own schema; the envelope is to be revised for MIR in M6. M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `currency_implicit.nx` omits a return type; `NUM-006` is scheduled at M12.

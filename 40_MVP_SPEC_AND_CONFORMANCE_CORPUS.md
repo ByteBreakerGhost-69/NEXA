@@ -26,7 +26,16 @@ Records, enums, arrays, Option/Result, Quantity/Currency/Probability, contracts/
 - Contracts bind inline to a function via `with contract { ... }` in Preview 1; an unattached contract declaration is invalid.
 
 ## 4. Golden corpus
-Every input under `test-vectors/` (excluding `expected/` and the registry itself) and every example listed in the registry has exactly one expected sidecar. The sidecar describes the expected parse/type/runtime/schema/security outcome; it is not evidence that an implementation has run. The registry links input path, expected path, release tier, grammar version, test category, expected result, and evidence kind. `SPECIFICATION_ORACLE_NOT_EXECUTED` means expected output is specified but no compiler execution is claimed.
+Every input under `test-vectors/` (excluding `expected/` and the registry itself) and every example listed in the registry has exactly one expected sidecar. The sidecar describes the expected parse/type/runtime/schema/security outcome; it is not evidence that an implementation has run. The registry links input path, expected path, release tier, grammar version, test category, expected result, and evidence kind. Evidence kinds:
+
+| `evidence_kind` | Meaning |
+|---|---|
+| `EXECUTION_TESTED` | `compiler/tests/corpus.rs` runs the input and compares the result or run-time error |
+| `PARSE_TESTED` | The same test compares the syntax tree, or the error that prevents execution |
+| `SCHEMA_TESTED` | `tools/schema_check.py` validates the input |
+| `SPECIFICATION_ORACLE_NOT_EXECUTED` | Illustrative; nothing has run it |
+
+The registry records that a test exists. Whether it passed is recorded by `tools/run_checks.py` in `build/check-report.json`.
 
 ### MVP negative cases
 MVP negatives must use only MVP syntax and types. Expected failure must be for the intended semantic reason, not because a preview type name is unknown:

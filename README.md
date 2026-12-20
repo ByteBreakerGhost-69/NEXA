@@ -50,7 +50,7 @@ Corrects MVP source spans, completes grammar v0.1, adds execution vectors, and d
 - `40_MVP_SPEC_AND_CONFORMANCE_CORPUS.md` — MVP scope and golden corpus policy.
 - `schemas/` — versioned JSON Schemas.
 - `test-vectors/TEST_VECTOR_REGISTRY.json` — input-to-expected mapping.
-- `SHA256SUMS.txt` — integrity hashes for all pack files except itself; `compiler/` and `tools/` are tracked by Git only.
+- `SHA256SUMS.txt` — integrity hashes for all pack files except itself; `compiler/`, `tools/`, and `.github/` are tracked by Git only.
 - `PACK_MANIFEST.json` — exact file inventory and counts.
 
 ## Start sequence

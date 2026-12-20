@@ -1,7 +1,7 @@
 """Regenerate PACK_MANIFEST.json and SHA256SUMS.txt for the specification pack.
 
 Covers the specification, test vectors, ADRs, and spikes. Implementation code in
-compiler/ and tools/ is tracked by Git only.
+compiler/, tools/, and .github/ is tracked by Git only.
 
 Run from the repository root: python tools/update_inventory.py
 """
@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 
 MANIFEST, SUMS = "PACK_MANIFEST.json", "SHA256SUMS.txt"
-EXCLUDED_DIRS = {".git", ".claude", "target", "__pycache__", "compiler", "tools"}
+EXCLUDED_DIRS = {".git", ".claude", "target", "__pycache__", "build", "compiler", "tools", ".github"}
 
 
 def read_json(path):
@@ -56,7 +56,7 @@ def main():
         content_file_count_excluding_manifest_and_checksums=len(content),
         content_files_excluding_manifest_and_checksums=content,
         checksum_policy=f"{SUMS} covers every pack file except itself; {MANIFEST} is included. "
-        "compiler/ and tools/ are tracked by Git only.",
+        "compiler/, tools/, and .github/ are tracked by Git only.",
     )
     write(MANIFEST, json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     hashed = [f for f in files if f != SUMS]

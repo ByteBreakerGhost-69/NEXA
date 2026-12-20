@@ -3,7 +3,7 @@
 use std::fmt::Write;
 
 /// Appends `text` as a JSON string.
-pub(crate) fn string(out: &mut String, text: &str) {
+pub fn string(out: &mut String, text: &str) {
     out.push('"');
     for c in text.chars() {
         match c {

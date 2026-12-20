@@ -1,0 +1,58 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain and fetch dependencies
+        working-directory: compiler
+        run: rustup toolchain install && cargo fetch --locked
+        shell: bash
+      - run: python tools/run_checks.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: check-report-${{ matrix.os }}
+          path: build/check-report.json
+
+  # FR-C-003 and SYN-008: a clean build, all tests, and the same syntax trees
+  # without any network.
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Hash the syntax trees while the network is available
+        id: online
+        run: |
+          (cd compiler && rustup toolchain install && cargo fetch --locked && cargo build --locked)
+          echo "hash=$(python3 tools/run_checks.py --ast-hash)" >> "$GITHUB_OUTPUT"
+          rm -rf compiler/target
+      - name: Run all checks in a namespace without a network
+        env:
+          HASH: ${{ steps.online.outputs.hash }}
+        run: |
+          sudo unshare --net -- sudo -u "$USER" env "PATH=$PATH" "HOME=$HOME" \
+            python3 tools/run_checks.py --network-blocked --expect-ast-hash "$HASH"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: check-report-offline
+          path: build/check-report.json

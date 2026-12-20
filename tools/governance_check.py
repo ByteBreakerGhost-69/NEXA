@@ -1,6 +1,6 @@
 """Check the requirements catalog, ADRs, risk register, and component matrix.
 
-Covers REQ-001, QA-001, GOV-001, GOV-002, ARCH-001, FR-C-001, FR-C-002, and M0-002.
+Covers REQ-001, QA-001, GOV-001, GOV-002, ARCH-001, FR-C-001, FR-C-002, FR-C-006, and M0-002.
 
 Run from the repository root: python tools/governance_check.py
 """
@@ -136,6 +136,38 @@ def check_status(active):
     print(f"implementation status: {count} requirements")
 
 
+def check_examples():
+    """FR-C-006: every example states its tier and how it is tested."""
+    registry = load("test-vectors/TEST_VECTOR_REGISTRY.json")["vectors"]
+    kinds = Counter(v["evidence_kind"] for v in registry)
+    known = "EXECUTION_TESTED PARSE_TESTED SCHEMA_TESTED SPECIFICATION_ORACLE_NOT_EXECUTED".split()
+    for v in registry:
+        require(v["evidence_kind"] in known, f"{v['vector_id']}: evidence {v['evidence_kind']}")
+        untested = v["evidence_kind"] == "SPECIFICATION_ORACLE_NOT_EXECUTED"
+        require(not (untested and v["tier"] == "MVP"), f"{v['vector_id']}: MVP, but not tested")
+    files = [Path(v["input"]).read_text("utf-8") for v in registry if v["tier"] == "MVP"]
+    blocks = 0
+    for path in Path(".").glob("*.md"):
+        heading, code = "", None
+        for line in path.read_text("utf-8").splitlines():
+            if code is None and line.startswith("#"):
+                heading = line
+            elif code is None and line == "```nexa":
+                code = []
+            elif code is not None and line == "```":
+                blocks += 1
+                labelled = re.search(r"MVP|Preview|Research", heading)
+                require(labelled, f"{path}: example without a tier under '{heading}'")
+                if "execution-tested" in heading:
+                    example = "\n".join(code)
+                    tested = any(example in text for text in files)
+                    require(tested, f"{path}: '{heading}' is not in a tested file")
+                code = None
+            elif code is not None:
+                code.append(line)
+    print("examples:", ", ".join(f"{n} {k}" for k, n in sorted(kinds.items())), f"; {blocks} in text")
+
+
 def main():
     active = check_catalog()
     check_adrs(active)
@@ -143,6 +175,7 @@ def main():
     check_components()
     check_schemas()
     check_status(active)
+    check_examples()
     for problem in problems:
         print("FAIL", problem)
     print("FAILED" if problems else "OK")

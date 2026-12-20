@@ -19,7 +19,7 @@ Define exactly what is MVP and label every later example. This document does not
 **Not MVP:** records, enums, arrays, Option/Result, Quantity/Currency/Probability/Refined types, contracts, proof engine, OLS, intent blocks, agents, JIT, GPU, concurrency, package manager, native backend.
 
 ## 3. Example tiers
-### Tier A — MVP / M1–M2 (target: parse + type-check + interpreter execution; not run evidence)
+### Tier A — MVP / M1–M2 (execution-tested as `examples/mvp/clamp.nx`)
 ```nexa
 module demo.clamp;
 fn clamp(value: F64, low: F64, high: F64) -> F64 {

@@ -1,19 +1,36 @@
 # NEXA compiler
 
-Front end for grammar v0.1 (PRD 02). It parses, type-checks, formats, and runs single-module programs; see `../IMPLEMENTATION_STATUS.md`.
+Parses, type-checks, formats, and runs single-module programs in grammar v0.1 (PRD 02). `../IMPLEMENTATION_STATUS.md` lists what exists and how it was tested.
+
+## Install
 
 ```
-cargo run -- parse ../examples/mvp/arithmetic.nx   # syntax tree or diagnostic, as JSON
-cargo run -- check ../examples/mvp/arithmetic.nx   # typed program (HIR) or diagnostic, as JSON
-cargo run -- run ../examples/mvp/arithmetic.nx     # result or diagnostic, as JSON
-cargo run -- fmt ../examples/mvp/arithmetic.nx     # formatted source; the file is not changed
-cargo test
+cargo install --path compiler --locked
+```
+
+Run this from the repository root, and again after a change to the compiler.
+
+## Use
+
+```
+nexa run examples/mvp/arithmetic.nx     print the value of main
+nexa check examples/mvp/arithmetic.nx   look for errors without running
+nexa fmt program.nx                     rewrite the file in the standard style
+nexa help                               options and exit codes
+```
+
+Add `--json` for output that tools can read. PRD 32 section 6 describes the command in full.
+
+## Test
+
+From the repository root, after `cargo fetch --locked` in `compiler/`:
+
+```
+python tools/run_checks.py
 ```
 
 A longer fuzz run, in PowerShell:
 
 ```
-$env:NEXA_FUZZ_ITERATIONS = 1000000; $env:NEXA_FUZZ_SEED = 2; cargo test --release --test fuzz
+$env:NEXA_FUZZ_ITERATIONS = 1000000; $env:NEXA_FUZZ_SEED = 2; cargo test --release --test fuzz --test oracle
 ```
-
-Exit codes: 0 success, 1 source diagnostic, 2 usage or I/O error. This command is a development harness, not the command line of PRD 32.

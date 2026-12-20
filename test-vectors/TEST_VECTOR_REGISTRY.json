@@ -1,7 +1,7 @@
 {
-  "registry_version": "1.0",
+  "registry_version": "1.1",
   "grammar_version": "0.1",
-  "note": "Every listed input has exactly one expected oracle. Expected files are specifications, not run results.",
+  "note": "Every listed input has exactly one expected oracle. evidence_kind states how the input is tested (PRD 40 section 4).",
   "vectors": [
     {
       "vector_id": "MVP-SYN-VALID-001",
@@ -11,7 +11,7 @@
       "category": "syntax",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-SYN-INVALID-001",
@@ -21,7 +21,7 @@
       "category": "syntax",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-LEX-INVALID-001",
@@ -31,7 +31,7 @@
       "category": "lexing",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-NAME-INVALID-001",
@@ -41,7 +41,7 @@
       "category": "name_resolution",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-DECL-INVALID-001",
@@ -51,7 +51,7 @@
       "category": "name_resolution",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-TYPE-INVALID-001",
@@ -61,7 +61,7 @@
       "category": "type_check",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-TYPE-INVALID-002",
@@ -71,7 +71,7 @@
       "category": "type_check",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-FEATURE-INVALID-001",
@@ -81,7 +81,7 @@
       "category": "feature_gate",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-RESOURCE-001",
@@ -91,7 +91,7 @@
       "category": "resource_limit",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-ICE-001",
@@ -101,7 +101,7 @@
       "category": "internal_fault_injection",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "P1-CONTRACT-INVALID-001",
@@ -131,7 +131,7 @@
       "category": "proof_result_schema",
       "grammar_version": "preview1-draft",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "SCHEMA_TESTED"
     },
     {
       "vector_id": "P1-TYPE-INVALID-001",
@@ -171,7 +171,7 @@
       "category": "agent_request_schema",
       "grammar_version": "preview2-draft",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "SCHEMA_TESTED"
     },
     {
       "vector_id": "P2-PROTO-WRITE-INVALID-001",
@@ -181,7 +181,7 @@
       "category": "agent_request_schema",
       "grammar_version": "preview2-draft",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "SCHEMA_TESTED"
     },
     {
       "vector_id": "P2-SEC-INJECTION-001",
@@ -201,7 +201,7 @@
       "category": "schema_negative",
       "grammar_version": "preview1-draft",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "SCHEMA_TESTED"
     },
     {
       "vector_id": "SCHEMA-AGENT-INVALID-001",
@@ -211,7 +211,7 @@
       "category": "schema_negative",
       "grammar_version": "preview2-draft",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "SCHEMA_TESTED"
     },
     {
       "vector_id": "SCHEMA-DIAG-INVALID-001",
@@ -221,7 +221,7 @@
       "category": "schema_negative",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "SCHEMA_TESTED"
     },
     {
       "vector_id": "SCHEMA-IR-INVALID-001",
@@ -231,7 +231,7 @@
       "category": "schema_negative",
       "grammar_version": "preview1-draft",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "SCHEMA_TESTED"
     },
     {
       "vector_id": "SCHEMA-INTENT-INVALID-001",
@@ -241,7 +241,7 @@
       "category": "schema_negative",
       "grammar_version": "preview2-draft",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "SCHEMA_TESTED"
     },
     {
       "vector_id": "SCHEMA-REQ-INVALID-001",
@@ -251,7 +251,7 @@
       "category": "schema_negative",
       "grammar_version": "schema-fixture-1.0",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "SCHEMA_TESTED"
     },
     {
       "vector_id": "SCHEMA-REQ-VALID-001",
@@ -261,7 +261,7 @@
       "category": "schema_positive",
       "grammar_version": "schema-fixture-1.0",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "SCHEMA_TESTED"
     },
     {
       "vector_id": "MVP-EXAMPLE-001",
@@ -271,7 +271,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "P2-EXAMPLE-INTENT-001",
@@ -291,7 +291,7 @@
       "category": "schema_validation",
       "grammar_version": "schema-fixture-1.0",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "SCHEMA_TESTED"
     },
     {
       "vector_id": "MVP-LEX-VALID-001",
@@ -301,7 +301,7 @@
       "category": "lexing",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-EXEC-IF-001",
@@ -311,7 +311,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-EXEC-FOR-001",
@@ -321,7 +321,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-EXEC-F64-DIV-001",
@@ -331,7 +331,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-ARITH-INVALID-001",
@@ -341,7 +341,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "RUNTIME_ERROR",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-ARITH-INVALID-002",
@@ -351,7 +351,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "RUNTIME_ERROR",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-SYN-VALID-002",
@@ -361,7 +361,7 @@
       "category": "syntax",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-SYN-INVALID-002",
@@ -371,7 +371,7 @@
       "category": "syntax",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-SYN-INVALID-003",
@@ -381,7 +381,7 @@
       "category": "syntax",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-LEX-INVALID-002",
@@ -391,7 +391,7 @@
       "category": "lexing",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-SYN-INVALID-004",
@@ -401,7 +401,7 @@
       "category": "syntax",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "SCHEMA-DIAG-VALID-001",
@@ -411,7 +411,7 @@
       "category": "schema_positive",
       "grammar_version": "schema-fixture-1.0",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "SCHEMA_TESTED"
     },
     {
       "vector_id": "SCHEMA-DIAG-INVALID-002",
@@ -421,7 +421,7 @@
       "category": "schema_negative",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "SCHEMA_TESTED"
     },
     {
       "vector_id": "MVP-DECL-INVALID-002",
@@ -431,7 +431,7 @@
       "category": "name_resolution",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-BIND-INVALID-001",
@@ -441,7 +441,7 @@
       "category": "syntax",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-BIND-INVALID-002",
@@ -451,7 +451,7 @@
       "category": "name_resolution",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-BIND-VALID-001",
@@ -461,7 +461,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-NAME-INVALID-002",
@@ -471,7 +471,7 @@
       "category": "name_resolution",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-TYPE-INVALID-003",
@@ -481,7 +481,7 @@
       "category": "type_check",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-TYPE-INVALID-004",
@@ -491,7 +491,7 @@
       "category": "type_check",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-TYPE-INVALID-005",
@@ -501,7 +501,7 @@
       "category": "type_check",
       "grammar_version": "0.1",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "MVP-TYPE-VALID-001",
@@ -511,7 +511,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-NUM-001",
@@ -521,7 +521,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-NUM-002",
@@ -531,7 +531,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-NUM-003",
@@ -541,7 +541,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-NUM-004",
@@ -551,7 +551,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-NUM-005",
@@ -561,7 +561,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-NUM-006",
@@ -571,7 +571,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-ARITH-INVALID-003",
@@ -581,7 +581,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "RUNTIME_ERROR",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-ARITH-INVALID-004",
@@ -591,7 +591,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "RUNTIME_ERROR",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-ARITH-INVALID-005",
@@ -601,7 +601,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "RUNTIME_ERROR",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-EXEC-ORDER-001",
@@ -611,7 +611,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "RUNTIME_ERROR",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-EXEC-ORDER-002",
@@ -621,7 +621,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "RUNTIME_ERROR",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-EXEC-LOGIC-001",
@@ -631,7 +631,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-EXEC-CALL-001",
@@ -641,7 +641,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-EXEC-FOR-002",
@@ -651,7 +651,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-EXEC-STRING-001",
@@ -661,7 +661,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-MAIN-INVALID-001",
@@ -671,7 +671,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "RUNTIME_ERROR",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-MAIN-INVALID-002",
@@ -681,7 +681,7 @@
       "category": "execution",
       "grammar_version": "0.1",
       "expected_result": "RUNTIME_ERROR",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-RESOURCE-002",
@@ -691,7 +691,7 @@
       "category": "resource_limit",
       "grammar_version": "0.1",
       "expected_result": "RUNTIME_ERROR",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-RESOURCE-003",
@@ -701,7 +701,7 @@
       "category": "resource_limit",
       "grammar_version": "0.1",
       "expected_result": "RUNTIME_ERROR",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
     },
     {
       "vector_id": "MVP-RESOURCE-004",
@@ -711,7 +711,17 @@
       "category": "resource_limit",
       "grammar_version": "0.1",
       "expected_result": "RUNTIME_ERROR",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "MVP-EXAMPLE-002",
+      "input": "examples/mvp/clamp.nx",
+      "expected": "test-vectors/expected/MVP-EXAMPLE-002.expected.json",
+      "tier": "MVP",
+      "category": "execution",
+      "grammar_version": "0.1",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
     }
   ]
 }

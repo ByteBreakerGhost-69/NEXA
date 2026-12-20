@@ -118,7 +118,7 @@ SUFFIX_TO_SCHEMA = {
 
 
 def main():
-    names = [*SUFFIX_TO_SCHEMA.values(), "ast", "hir", "value"]
+    names = [*SUFFIX_TO_SCHEMA.values(), "ast", "hir", "value", "cli-output"]
     schemas = {name: load(f"schemas/{name}.schema.json") for name in names}
     failures = checked = 0
 
@@ -146,8 +146,9 @@ def main():
         counts = {"ast": 0, "hir": 0, "result": 0, "diagnostics": 0}
         for path in sorted(vectors.glob("mvp/**/*.nx")):
             for command, result in (("parse", "ast"), ("check", "hir"), ("run", "result")):
-                arguments = [Path(sys.argv[1]).resolve(), command, path.as_posix()]
+                arguments = [Path(sys.argv[1]).resolve(), command, "--json", path.as_posix()]
                 output = json.loads(subprocess.run(arguments, capture_output=True).stdout)
+                check(path, output, "cli-output", True)
                 for name, version in output["schema_versions"].items():
                     expected = f"https://nexa.invalid/schemas/{name}-{version}.schema.json"
                     assert schemas[name]["$id"] == expected, f"{name} schema version {version}"
