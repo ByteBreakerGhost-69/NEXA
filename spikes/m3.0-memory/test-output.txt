@@ -1,0 +1,22 @@
+Times in ms; copies are whole-array copies, with the elements copied.
+
+workload                              n |  naive ms    naive copies |  last-use      copies |   native
+build with push                    1000 |       1.1   1000 (499500) |       0.1       0 (0) |      0.0
+build with push                   10000 |      95.110000 (49995000) |       1.0       0 (0) |      0.0
+build with push                  100000 |   21254.9100000 (4999950000) |       9.3       0 (0) |      0.1
+build with push                 1000000 |         -         skipped |     100.3       0 (0) |      1.3
+double every element               1000 |       2.6  2000 (1499500) |       0.2       0 (0) |      0.0
+double every element              10000 |     102.220000 (149995000) |       2.6       0 (0) |      0.0
+double every element             100000 |   34073.6200000 (14999950000) |      47.0       0 (0) |      0.2
+double every element            1000000 |         -         skipped |     473.1       0 (0) |     12.0
+keep the original once             1000 |       5.0  2000 (1499500) |       0.5    1 (1000) |      0.0
+keep the original once            10000 |     165.020000 (149995000) |       4.8   1 (10000) |      0.1
+keep the original once           100000 |   47358.7200000 (14999950000) |      47.9  1 (100000) |      0.6
+keep the original once          1000000 |         -         skipped |     492.3 1 (1000000) |     16.8
+read a shared array in a loop      1000 |       4.5   1000 (499500) |       0.4       0 (0) |      0.0
+read a shared array in a loop     10000 |      77.410000 (49995000) |       3.2       0 (0) |      0.0
+read a shared array in a loop    100000 |   34774.8100000 (4999950000) |      25.2       0 (0) |      0.3
+read a shared array in a loop   1000000 |         -         skipped |     304.8       0 (0) |      1.8
+
+Order rule: set(acc, i, get(acc, i)) moves acc: true
+Copies with the rule: 0

@@ -8,7 +8,7 @@ Do not use superseded legacy IDs from `ID_MIGRATION_MAP_v4.1.md` in new decision
 |---|---|---|---|
 | 001 | Compiler language | Rust | — |
 | 002 | Parser | Hand-written recursive descent | — |
-| 003 | Memory model | Deferred; value semantics as direction | Before M3 |
+| 003 | Memory model | Proposed: value semantics with last-use hand-over | — |
 | 004 | Numeric semantics of the MVP | Strict; division toward zero | — |
 | 005 | Code-generation backend | Cranelift first, LLVM later | — |
 | 006 | IR boundaries | HIR in M2, MIR in M6 | — |

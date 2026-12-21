@@ -1,0 +1,9 @@
+[package]
+name = "nexa-memory-spike"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"

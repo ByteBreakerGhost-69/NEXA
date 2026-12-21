@@ -3,7 +3,7 @@
 Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not listed are `NOT_STARTED`. For requirements about documents, `ASSUMED` means reviewed but not covered by an automated check.
 
 **M1:** exited on 2026-12-20; see `M1_EXIT_RECORD.md`. **M0:** exited on 2026-12-20; see `M0_EXIT_RECORD.md`.
-**M2 and the MVP:** completed on 2026-12-20; see `M2_EXIT_RECORD.md`. **Next:** M3, domain types, after prototypes for ADR-003 and ADR-008.
+**M2 and the MVP:** completed on 2026-12-20; see `M2_EXIT_RECORD.md`. **M3 preparation:** ADR-003 prototype done; the revised ADR awaits the project owner's decision. **Next:** ADR-008 prototype, then M3.
 
 | Requirement ID | Implementation status | Verification/evidence status | Source files | Test/evidence references | Command execution | Last checked | Notes/limitations |
 |---|---|---|---|---|---|---|---|
