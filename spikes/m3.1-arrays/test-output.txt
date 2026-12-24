@@ -1,0 +1,111 @@
+=== Run 1
+Shortest of several runs.
+
+1. Element storage, 1000000 F64 values
+                               bytes each      sum ms  times 2 ms
+   typed buffer                         8        4.29       43.76
+   list of tagged values               24       14.30       74.92
+
+2. Missing values, 1000000 elements
+                               bytes each  missing      sum ms      add ms
+   buffer and bitmap                8.125       0%        3.35       18.31
+   marker NaN, as in R              8.000       0%        3.86       20.08
+   optional elements               16.000       0%        7.96       41.08
+   buffer and bitmap                8.125       1%        4.11       34.86
+   marker NaN, as in R              8.000       1%       45.33      231.96
+   optional elements               16.000       1%       29.62      146.19
+   buffer and bitmap                8.125      30%       30.66      223.58
+   marker NaN, as in R              8.000      30%       17.34       42.08
+   optional elements               16.000      30%       23.45       98.57
+   Unchecked marker arithmetic on this processor:
+   missing + NaN = missing, NaN + missing = missing
+
+3. Matrix layout, 100000 observations of 20 variables, times in ms
+                                       column-major   row-major
+   sum one variable                            0.10        1.84
+   subtract each variable's mean              41.89       48.22
+   add a variable                             27.73       34.43
+   keep half of the observations              41.45       33.30
+   X'X, one pair at a time                   128.99       26.49
+   X'X, through small row blocks              51.76       26.49
+   (row-major has one X'X method; it is shown twice)
+
+4. Slices: mean of every window of a series with 1000000 values
+   window                         copy ms    slice ms
+   4                               133.15       24.30
+   20                              175.27       31.78
+   250                            1255.96      450.77
+=== Run 2
+Shortest of several runs.
+
+1. Element storage, 1000000 F64 values
+                               bytes each      sum ms  times 2 ms
+   typed buffer                         8       24.08       60.94
+   list of tagged values               24       32.03      102.23
+
+2. Missing values, 1000000 elements
+                               bytes each  missing      sum ms      add ms
+   buffer and bitmap                8.125       0%        3.08       26.15
+   marker NaN, as in R              8.000       0%        5.90       24.16
+   optional elements               16.000       0%       10.24       99.34
+   buffer and bitmap                8.125       1%        4.31       27.10
+   marker NaN, as in R              8.000       1%        5.45       21.40
+   optional elements               16.000       1%        7.66       41.20
+   buffer and bitmap                8.125      30%        3.55       32.04
+   marker NaN, as in R              8.000      30%       12.55       29.42
+   optional elements               16.000      30%       16.24       50.83
+   Unchecked marker arithmetic on this processor:
+   missing + NaN = missing, NaN + missing = missing
+
+3. Matrix layout, 100000 observations of 20 variables, times in ms
+                                       column-major   row-major
+   sum one variable                            0.15        6.43
+   subtract each variable's mean              49.01       52.58
+   add a variable                             26.90       29.41
+   keep half of the observations              32.84       62.25
+   X'X, one pair at a time                   180.86       34.59
+   X'X, through small row blocks              83.32       34.59
+   (row-major has one X'X method; it is shown twice)
+
+4. Slices: mean of every window of a series with 1000000 values
+   window                         copy ms    slice ms
+   4                               142.17       25.87
+   20                              162.83       26.14
+   250                             674.48      293.13
+=== Run 3
+Shortest of several runs.
+
+1. Element storage, 1000000 F64 values
+                               bytes each      sum ms  times 2 ms
+   typed buffer                         8        1.57        5.10
+   list of tagged values               24        3.25       21.27
+
+2. Missing values, 1000000 elements
+                               bytes each  missing      sum ms      add ms
+   buffer and bitmap                8.125       0%        1.52        5.48
+   marker NaN, as in R              8.000       0%        2.01        5.13
+   optional elements               16.000       0%        2.22        8.45
+   buffer and bitmap                8.125       1%        1.25        6.61
+   marker NaN, as in R              8.000       1%        1.47        5.02
+   optional elements               16.000       1%        2.29        8.67
+   buffer and bitmap                8.125      30%        1.05        8.55
+   marker NaN, as in R              8.000      30%        6.68       11.74
+   optional elements               16.000      30%        6.17       15.68
+   Unchecked marker arithmetic on this processor:
+   missing + NaN = missing, NaN + missing = missing
+
+3. Matrix layout, 100000 observations of 20 variables, times in ms
+                                       column-major   row-major
+   sum one variable                            0.14        0.71
+   subtract each variable's mean               9.98       11.15
+   add a variable                              5.34        6.48
+   keep half of the observations              18.92        3.76
+   X'X, one pair at a time                    43.25       27.10
+   X'X, through small row blocks              33.27       27.10
+   (row-major has one X'X method; it is shown twice)
+
+4. Slices: mean of every window of a series with 1000000 values
+   window                         copy ms    slice ms
+   4                                97.14       17.37
+   20                              141.58       26.34
+   250                             575.71      266.19

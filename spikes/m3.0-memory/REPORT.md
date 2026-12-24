@@ -16,6 +16,8 @@ Hand-written Rust that changes one vector in place serves as the lower bound.
 ## Results
 `cargo run --release`; full output in `test-output.txt`. Every model gave the same result as the native code in every run.
 
+Times include building the array.
+
 | Workload, n = 100,000 | Naive | Last use | Native |
 |---|---|---|---|
 | Build with `push` | 21,255 ms, 5.0 billion elements copied | 9.3 ms, no copy | 0.1 ms |
@@ -30,7 +32,7 @@ With last use, every workload made exactly the copies that value semantics requi
 2. **Copies become predictable.** A copy happens exactly when an older version is used again later. This can be explained to users, and a compiler could point out where it happens.
 3. **Evaluation order matters.** In `set(a, i, get(a, i) * 2)`, `a` can be handed over only if variable arguments are fetched after the other arguments. NEXA evaluates left to right (ADR-014), so the hand-over must happen when the operation runs, not when the argument is read. Values are immutable, so this changes no result.
 4. **Reads inside a loop never hand a value over**, unless the variable is the one the loop carries. Each round reads it again.
-5. **The interpreter costs time.** The prototype was 30 to 50 times slower than native code at 1,000,000 elements. That is the price of interpretation, not of the memory model; the M6 backend addresses it.
+5. **The interpreter costs time.** The prototype was 29 to 169 times slower than native code at 1,000,000 elements, depending on the workload. (An earlier version of this report wrongly said 30 to 50.) That is the price of interpretation, not of the memory model; the M6 backend addresses it.
 
 ## Limitations
 - No function calls. An array passed to a function and returned changed needs the same hand-over at the call; this was not tested.
@@ -39,7 +41,7 @@ With last use, every workload made exactly the copies that value semantics requi
 - One machine, one run per size.
 
 ## Status
-ADR-003: implementation `IN_PROGRESS` (direction tested), evidence `TESTED` by this run. SEC-MEM-001 and SEC-MEM-002: `NOT_STARTED`.
+ADR-003 was accepted by the project owner on 2026-12-24. SEC-MEM-001 and SEC-MEM-002: `NOT_STARTED`.
 
 ## Recommendation
 Adopt value semantics with reference counting, copying when shared, and last-use hand-over, as proposed in `ADR/ADR-003-memory-model.md`. Test function calls in the M3 implementation before arrays are released.
