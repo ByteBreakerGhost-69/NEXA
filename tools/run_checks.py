@@ -23,6 +23,7 @@ PROGRAM = Path("compiler/target/debug") / ("nexa.exe" if sys.platform == "win32"
 CARGO = ["--locked", "--offline"]
 COMMANDS = [
     ("governance", ".", [sys.executable, "-X", "utf8", "tools/governance_check.py"]),
+    ("grammar design", ".", [sys.executable, "-X", "utf8", "design/grammar_check.py", "1000"]),
     ("format", "compiler", ["cargo", "fmt", "--all", "--check"]),
     ("lint", "compiler", ["cargo", "clippy", *CARGO, "--workspace", "--all-targets", "--", "-D", "warnings"]),
     ("test", "compiler", ["cargo", "test", *CARGO, "--workspace", "--no-fail-fast"]),

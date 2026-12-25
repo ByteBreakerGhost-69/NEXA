@@ -75,7 +75,8 @@ See the due dates in `ADR/README.md`.
 
 ## M3 preparation
 - `spikes/m3.0-memory/` and the accepted revision of ADR-003: value semantics with last-use hand-over.
-- `spikes/m3.1-arrays/` and the proposed ADR-008: typed buffers, a bitmap for missing values, and column-major matrices.
+- `spikes/m3.1-arrays/` and the accepted ADR-008: typed buffers, a bitmap for missing values, and column-major matrices.
+- `design/M3_LANGUAGE_DESIGN.md`, the proposed language for M3, with ADR-016 and `design/grammar_check.py`. Nothing in it is implemented.
 
 ## Known issues not addressed
 `schemas/ir-envelope.schema.json` still lists HIR as a level, but cannot hold literal values or symbols. HIR uses its own schema; the envelope is to be revised for MIR in M6. M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `currency_implicit.nx` omits a return type; `NUM-006` is scheduled at M12.

@@ -1,7 +1,7 @@
 # ADR-008 — Array and data representation
 
-- Status: proposed
-- Date: 2026-12-24
+- Status: accepted
+- Date: 2026-12-24, accepted by the project owner on 2026-12-25
 - Requirement IDs: M0-001, M0-002, TYPE-006; informs TYPE-005, DATA-002, TYPE-010, NUM-004
 - Context: M3 adds arrays. Economic data has many observations, missing values, and a few variables that are used one at a time. TYPE-006 requires missing values to be distinct from NaN, and ADR-003 makes every array an independent value.
 - Options:

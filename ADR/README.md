@@ -13,7 +13,7 @@ Do not use superseded legacy IDs from `ID_MIGRATION_MAP_v4.1.md` in new decision
 | 005 | Code-generation backend | Cranelift first, LLVM later | — |
 | 006 | IR boundaries | HIR in M2, MIR in M6 | — |
 | 007 | Proof strategy | Deferred; solver plus separate checker as direction | Before M5 |
-| 008 | Array and data representation | Proposed: typed buffers, bitmap for missing, column-major | — |
+| 008 | Array and data representation | Typed buffers, bitmap for missing, column-major | — |
 | 009 | Agent protocol | Deferred; JSON-RPC as direction | Before M8 |
 | 010 | First GPU backend | Deferred | Before M12 |
 | 011 | Package manifest and resolver | Not written | Before M14 |
@@ -21,5 +21,6 @@ Do not use superseded legacy IDs from `ID_MIGRATION_MAP_v4.1.md` in new decision
 | 013 | Linear-algebra library | Deferred; BLAS/LAPACK as direction | Before M4 |
 | 014 | Type and scope rules of the MVP | Strict rules | — |
 | 015 | Terminal library for the interactive session | `crossterm`, in the command only | — |
+| 016 | M3 language | Proposed: index from 0, `var`, strict arrays, explicit missing | — |
 
 Each ADR states whether it is proposed or accepted. Accepting a deferral accepts the delay and its due date, not a technology.
