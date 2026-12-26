@@ -1,0 +1,13 @@
+{
+  "vector_id": "P1-ARRAY-VALID-002",
+  "input": "test-vectors/preview1/arrays/valid/variance.nx",
+  "tier": "PREVIEW_1",
+  "category": "execution",
+  "expected_outcome": "ACCEPT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "program_result": 13.0,
+    "artifact_emitted": true
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

@@ -16,6 +16,7 @@ NEXA is proposed for Economics, Econometrics, AI/ML, and high-performance numeri
 - Verification/evidence and implementation status use separate canonical vocabularies; `RUN` / `NOT RUN` is a command-execution fact only.
 - JSON Schemas enforce conditional invariants for PROVED proof results, mutating agent requests, error diagnostics, MIR metadata, intent requests, and requirements.
 - Every registered test vector has an expected sidecar; diagnostic codes are centrally registered.
+- Grammar v0.2 adds variables and arrays to grammar v0.1 (M3 slice 1; PRD 02 section 4.5).
 - Grammar v0.1 defines terminators, tail expressions, `if` expressions, bounded loops, and Preview 1 contract binding.
 - Risk register, catalog additions, traceability, hashes, and manifest are regenerated.
 

@@ -1,0 +1,16 @@
+{
+  "vector_id": "P1-ARRAY-INVALID-001",
+  "input": "test-vectors/preview1/arrays/invalid/index.nx",
+  "tier": "PREVIEW_1",
+  "category": "execution",
+  "expected_outcome": "RUNTIME_ERROR",
+  "expected_diagnostic_code": "NEXA-INDEX-0001",
+  "expected": {
+    "line": 5,
+    "column": 5,
+    "end_line": 5,
+    "end_column": 14,
+    "artifact_emitted": false
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

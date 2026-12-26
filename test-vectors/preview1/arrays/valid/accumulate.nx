@@ -1,0 +1,11 @@
+module preview.accumulate;
+
+fn main() -> I64 {
+  var total = 0;
+  for x in [3, 4, 5] {
+    if x != 4 {
+      total = total + x;
+    }
+  }
+  total
+}

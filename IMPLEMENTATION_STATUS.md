@@ -3,14 +3,14 @@
 Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not listed are `NOT_STARTED`. For requirements about documents, `ASSUMED` means reviewed but not covered by an automated check.
 
 **M1:** exited on 2026-12-20; see `M1_EXIT_RECORD.md`. **M0:** exited on 2026-12-20; see `M0_EXIT_RECORD.md`.
-**M2 and the MVP:** completed on 2026-12-20; see `M2_EXIT_RECORD.md`. **M3 preparation:** ADR-003 and ADR-008 accepted. `design/M3_LANGUAGE_DESIGN.md` and ADR-016 await the project owner's decision. **Next:** M3 slice 1, `var` and arrays.
+**M2 and the MVP:** completed on 2026-12-20; see `M2_EXIT_RECORD.md`. **M3:** in progress under ADR-016; slice 1, `var` and arrays, is implemented. **Next:** M3 slice 2, `Option`, `Result`, `match`, records, and enums.
 
 | Requirement ID | Implementation status | Verification/evidence status | Source files | Test/evidence references | Command execution | Last checked | Notes/limitations |
 |---|---|---|---|---|---|---|---|
-| SYN-001 | IMPLEMENTED | TESTED | PRD 02; `compiler/src/parse.rs` | `corpus.rs`, `syntax.rs` | RUN | 2026-12-20 | Grammar v0.1 only. |
+| SYN-001 | IMPLEMENTED | TESTED | PRD 02; `compiler/src/parse.rs` | `corpus.rs`, `syntax.rs` | RUN | 2026-12-26 | Grammar v0.2 as far as PRD 02 section 4.5. |
 | SYN-002 | IMPLEMENTED | TESTED | `compiler/src/parse.rs` | `syntax.rs`, `fuzz.rs` | RUN | 2026-12-20 | Holds while `max_parse_time_ms` is off, which is the default. |
 | SYN-003 | IMPLEMENTED | TESTED | `compiler/src/ast.rs` | `spans_nest`, `tools/schema_check.py` | RUN | 2026-12-20 | Output matches `schemas/ast.schema.json`. |
-| SYN-004 | IMPLEMENTED | TESTED | `compiler/src/parse.rs` | `parser_matches_every_mvp_source_vector` | RUN | 2026-12-20 | Rejected source returns no tree. |
+| SYN-004 | IMPLEMENTED | TESTED | `compiler/src/parse.rs` | `every_source_vector_has_its_expected_outcome` | RUN | 2026-12-26 | Rejected source returns no tree. |
 | SYN-005 | IMPLEMENTED | TESTED | `compiler/src/format.rs` | `format.rs`, `fuzz.rs` | RUN | 2026-12-20 | Long lines are not wrapped. Meaning is checked on the syntax tree; there is no interpreter yet. |
 | SYN-006 | IMPLEMENTED | TESTED | `compiler/src/lex.rs` | `syntax.rs` | RUN | 2026-12-20 | — |
 | SYN-008 | IMPLEMENTED | TESTED | `compiler/src/` | `cargo test --offline` | RUN | 2026-12-20 | CI job `offline` gets the same syntax-tree hash without a network. |
@@ -44,8 +44,8 @@ Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not list
 | FR-C-002 | IMPLEMENTED | TESTED | PRD 05, this file | `tools/governance_check.py` | RUN | 2026-12-20 | — |
 | TYPE-001 | IMPLEMENTED | TESTED | `compiler/src/check.rs` | `check.rs`, `corpus.rs` | RUN | 2026-12-20 | — |
 | TYPE-002 | IMPLEMENTED | TESTED | `compiler/src/check.rs` | `check.rs`, `corpus.rs` | RUN | 2026-12-20 | There are no implicit conversions at all. |
-| SEM-009 | IMPLEMENTED | TESTED | `compiler/src/check.rs` | `MVP-BIND-*` vectors, `check.rs` | RUN | 2026-12-20 | Reassignment is a syntax error in grammar v0.1. |
-| IR-001 | IMPLEMENTED | TESTED | `compiler/src/hir.rs` | `tools/schema_check.py` | RUN | 2026-12-20 | Schemas `ast` and `hir`, version 0.1. |
+| SEM-009 | IMPLEMENTED | TESTED | `compiler/src/check.rs` | `MVP-BIND-*` vectors, `check.rs` | RUN | 2026-12-26 | Assignment to a `let` is `NEXA-BIND-0001` since grammar v0.2. |
+| IR-001 | IMPLEMENTED | TESTED | `compiler/src/hir.rs` | `tools/schema_check.py` | RUN | 2026-12-26 | Schemas `ast` and `hir`, version 0.2. |
 | SEM-001 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs` | `MVP-EXEC-ORDER-*`, `run.rs`, `oracle.rs` | RUN | 2026-12-20 | — |
 | SEM-002 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs` | `MVP-ARITH-*`, `run.rs`, `oracle.rs` | RUN | 2026-12-20 | — |
 | SEM-003 | IN_PROGRESS | TESTED | `compiler/src/interpret.rs` | `run.rs` | RUN | 2026-12-20 | MVP part done: typed run-time errors. The rest, which needs `Option` and `Result`, is due in M3. |
@@ -58,6 +58,9 @@ Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not list
 | FR-C-003 | IMPLEMENTED | TESTED | `compiler/` | CI job `offline` | RUN | 2026-12-20 | — |
 | FR-C-006 | IMPLEMENTED | TESTED | Vector registry, PRD 33 | `tools/governance_check.py` | RUN | 2026-12-20 | — |
 | MVP-001 | IMPLEMENTED | TESTED | Vector registry | `tools/governance_check.py`, `corpus.rs` | RUN | 2026-12-20 | — |
+| SEM-010 | IMPLEMENTED | TESTED | `compiler/src/check.rs`, `compiler/src/last_use.rs` | `arrays.rs`, `array_oracle.rs`, `P1-VAR-*` vectors | RUN | 2026-12-26 | — |
+| TYPE-013 | IMPLEMENTED | TESTED | `compiler/src/check.rs`, `compiler/src/array.rs` | `arrays.rs`, `array_oracle.rs`, `P1-ARRAY-*` vectors | RUN | 2026-12-26 | — |
+| RT-006 | IMPLEMENTED | TESTED | `compiler/src/array.rs`, `compiler/src/interpret.rs` | `each_limit_allows_its_value_and_rejects_one_more`, `array_memory_is_released_and_bounded` | RUN | 2026-12-26 | The count follows from lengths. The system may use up to about twice as much while an array grows. |
 | QA-002 | IMPLEMENTED | TESTED | `tools/run_checks.py` | CI artifacts `check-report-*` | RUN | 2026-12-20 | GitHub deletes artifacts after its retention period. |
 
 ## Interpreter evidence

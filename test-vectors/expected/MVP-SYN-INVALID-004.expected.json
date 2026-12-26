@@ -2,9 +2,9 @@
   "vector_id": "MVP-SYN-INVALID-004",
   "input": "test-vectors/mvp/syntax/invalid/unknown_type_name.nx",
   "tier": "MVP",
-  "category": "syntax",
+  "category": "type_check",
   "expected_outcome": "REJECT",
-  "expected_diagnostic_code": "NEXA-PARSE-0001",
+  "expected_diagnostic_code": "NEXA-NAME-0001",
   "expected": {
     "line": 2,
     "column": 12,

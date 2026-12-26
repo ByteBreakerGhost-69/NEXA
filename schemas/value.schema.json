@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nexa.invalid/schemas/value-0.1.schema.json",
+  "$id": "https://nexa.invalid/schemas/value-0.2.schema.json",
   "title": "NEXA run-time value",
   "oneOf": [
     {
@@ -82,6 +82,42 @@
           "type": "string"
         }
       }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "value"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "pattern": "^(Array<)+(Bool|I64|F64|String)>+$"
+        },
+        "value": {
+          "$ref": "#/$defs/elements"
+        }
+      }
     }
-  ]
+  ],
+  "$defs": {
+    "elements": {
+      "description": "Elements in the form of their type: true or false for Bool, decimal text for I64 and F64, text for String, and a list for an inner array.",
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "$ref": "#/$defs/elements"
+          }
+        ]
+      }
+    }
+  }
 }

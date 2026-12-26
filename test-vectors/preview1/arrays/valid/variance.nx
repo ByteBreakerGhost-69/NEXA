@@ -1,0 +1,14 @@
+module preview.variance;
+
+fn mean(x: Array<F64>) -> F64 {
+  sum(x) / to_f64(length(x))
+}
+
+fn variance(x: Array<F64>) -> F64 {
+  let deviation = x - mean(x);
+  sum(deviation * deviation) / to_f64(length(x) - 1)
+}
+
+fn main() -> F64 {
+  variance([2.0, 4.0, 9.0])
+}

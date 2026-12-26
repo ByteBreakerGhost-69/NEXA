@@ -1,8 +1,8 @@
 # ADR-016 — Language of M3
 
-- Status: proposed
-- Date: 2026-12-25
-- Requirement IDs: TYPE-003, TYPE-004, TYPE-005, TYPE-006, TYPE-011, TYPE-012, SEM-003, M0-002; informs SEM-009, NUM-001
+- Status: accepted
+- Date: 2026-12-25, accepted by the project owner on 2026-12-26
+- Requirement IDs: TYPE-003, TYPE-004, TYPE-005, TYPE-006, TYPE-011, TYPE-012, SEM-003, M0-002; adds SEM-010, TYPE-013, TYPE-014, TYPE-015, RT-006; informs SEM-009, NUM-001
 - Context: M3 adds arrays, records, enums, missing values, units, currencies, and matrix sizes. Users meet these choices in every program, and changing them later breaks programs. `design/M3_LANGUAGE_DESIGN.md` describes the whole language with examples.
 - Options:
   1. First index: 0, as in Python; or 1, as in R, Stata, and MATLAB. The project owner chose 0 on 2026-12-25.

@@ -27,6 +27,23 @@ def same(a, b):
     return type(a) is type(b) and a == b
 
 
+def excluded(value, schema, root):
+    """Whether a const or enum of a direct property already rules the schema out.
+
+    Trees have many node kinds, and without this shortcut the time grows with the
+    number of kinds to the power of the depth.
+    """
+    if "$ref" in schema:
+        return excluded(value, root["$defs"][schema["$ref"].removeprefix("#/$defs/")], root)
+    if not isinstance(value, dict):
+        return False
+    for name, rule in schema.get("properties", {}).items():
+        choices = [rule["const"]] if "const" in rule else rule.get("enum")
+        if name in value and choices and not any(same(value[name], c) for c in choices):
+            return True
+    return False
+
+
 def errors(value, schema, root=None, at="$"):
     """Returns a list of violations; empty means valid."""
     root = root or schema
@@ -55,7 +72,8 @@ def errors(value, schema, root=None, at="$"):
             for part in rule:
                 found += errors(value, part, root, at)
         elif key in ("anyOf", "oneOf"):
-            count = sum(not errors(value, part, root, at) for part in rule)
+            likely = [part for part in rule if not excluded(value, part, root)]
+            count = sum(not errors(value, part, root, at) for part in likely)
             require(count == 1 if key == "oneOf" else count >= 1, f"{count} {key} branches match")
         elif key == "not":
             require(errors(value, rule, root, at), "matches a forbidden schema")
@@ -144,7 +162,7 @@ def main():
 
     if len(sys.argv) > 1:
         counts = {"ast": 0, "hir": 0, "result": 0, "diagnostics": 0}
-        for path in sorted(vectors.glob("mvp/**/*.nx")):
+        for path in sorted([*vectors.glob("mvp/**/*.nx"), *vectors.glob("preview1/arrays/**/*.nx")]):
             for command, result in (("parse", "ast"), ("check", "hir"), ("run", "result")):
                 arguments = [Path(sys.argv[1]).resolve(), command, "--json", path.as_posix()]
                 output = json.loads(subprocess.run(arguments, capture_output=True).stdout)

@@ -1,0 +1,16 @@
+{
+  "vector_id": "P1-ARRAY-INVALID-002",
+  "input": "test-vectors/preview1/arrays/invalid/lengths.nx",
+  "tier": "PREVIEW_1",
+  "category": "execution",
+  "expected_outcome": "RUNTIME_ERROR",
+  "expected_diagnostic_code": "NEXA-SHAPE-0001",
+  "expected": {
+    "line": 4,
+    "column": 3,
+    "end_line": 4,
+    "end_column": 36,
+    "artifact_emitted": false
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

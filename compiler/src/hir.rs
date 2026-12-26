@@ -4,19 +4,53 @@
 //! Every name is an ID, every expression has a type, and every node keeps the ID
 //! and span of the syntax node it came from.
 
-pub use crate::ast::{Node, Type};
+use std::fmt;
+use std::sync::Arc;
+
+pub use crate::ast::Node;
 use crate::diagnostic::Span;
 use crate::json;
 
 /// Version of `schemas/hir.schema.json` that [`Program::to_json`] follows.
-pub const SCHEMA_VERSION: &str = "0.1";
+pub const SCHEMA_VERSION: &str = "0.2";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Type {
+    Bool,
+    I64,
+    F64,
+    String,
+    Unit,
+    /// The type of the elements, which is never `Unit`.
+    Array(Arc<Type>),
+}
+
+impl Type {
+    /// Whether values of this type share storage, so that copies matter (ADR-003).
+    pub(crate) fn is_shared(&self) -> bool {
+        matches!(self, Type::Array(_))
+    }
+}
+
+impl fmt::Display for Type {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Type::Bool => f.write_str("Bool"),
+            Type::I64 => f.write_str("I64"),
+            Type::F64 => f.write_str("F64"),
+            Type::String => f.write_str("String"),
+            Type::Unit => f.write_str("Unit"),
+            Type::Array(element) => write!(f, "Array<{element}>"),
+        }
+    }
+}
 
 /// Index into [`Program::functions`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FunctionId(pub u32);
 
 /// Index into [`Function::locals`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LocalId(pub u32);
 
 #[derive(Clone, Debug, PartialEq)]
@@ -43,6 +77,8 @@ pub struct Local {
     pub name: String,
     pub span: Span,
     pub ty: Type,
+    /// Declared with `var`.
+    pub mutable: bool,
 }
 
 /// The value of a block is its tail, or `Unit` without one.
@@ -61,12 +97,25 @@ pub struct Statement {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum StatementKind {
+    /// Declares a `let` or `var` variable.
     Let(LocalId, Box<Expr>),
+    /// Replaces a `var`, or one element of it. The index is evaluated first.
+    Assign {
+        local: LocalId,
+        index: Option<Box<Expr>>,
+        value: Box<Expr>,
+    },
+    If(Box<Expr>, Box<Block>),
     Return(Option<Box<Expr>>),
     For {
         variable: LocalId,
         start: Box<Expr>,
         end: Box<Expr>,
+        body: Box<Block>,
+    },
+    ForEach {
+        variable: LocalId,
+        array: Box<Expr>,
         body: Box<Block>,
     },
     Expression(Box<Expr>),
@@ -86,15 +135,62 @@ pub enum ExprKind {
     /// Always finite.
     F64(f64),
     /// Escapes are already replaced.
-    String(String),
-    Local(LocalId),
+    String(Arc<str>),
+    Local(Read),
     Call(FunctionId, Vec<Expr>),
+    Builtin(Builtin, Vec<Expr>),
+    Array(Vec<Expr>),
+    Index(Box<Expr>, Box<Expr>),
+    /// The array, the first index, and the index after the last.
+    Slice(Box<Expr>, Box<Expr>, Box<Expr>),
     Negate(Box<Expr>),
     Not(Box<Expr>),
+    /// Works element by element when an operand is an array.
     Arithmetic(Arithmetic, Box<Expr>, Box<Expr>),
     Compare(Comparison, Box<Expr>, Box<Expr>),
     Logic(Logic, Box<Expr>, Box<Expr>),
     If(Box<Expr>, Box<Block>, Box<Block>),
+}
+
+/// A use of a variable. The two flags decide when its storage is copied, never what
+/// the program means (ADR-003). They are set only for types that share storage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Read {
+    pub local: LocalId,
+    /// Fetched after the other operands of the same operation.
+    pub late: bool,
+    /// The variable is not read again before it changes, so its value can be moved.
+    pub last: bool,
+}
+
+/// Functions of the language itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Builtin {
+    Length,
+    Push,
+    Repeat,
+    Sum,
+    ToF64,
+}
+
+impl Builtin {
+    pub const ALL: [Builtin; 5] = [
+        Builtin::Length,
+        Builtin::Push,
+        Builtin::Repeat,
+        Builtin::Sum,
+        Builtin::ToF64,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Builtin::Length => "length",
+            Builtin::Push => "push",
+            Builtin::Repeat => "repeat",
+            Builtin::Sum => "sum",
+            Builtin::ToF64 => "to_f64",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -162,11 +258,14 @@ fn function(out: &mut String, symbol: usize, f: &Function) {
         json::string(out, &local.name);
         out.push_str(",\"span\":");
         span(out, local.span);
-        json::push(out, format_args!(",\"type\":\"{}\"}}", local.ty.as_str()));
+        json::push(
+            out,
+            format_args!(",\"type\":\"{}\",\"mutable\":{}}}", local.ty, local.mutable),
+        );
     });
     json::push(
         out,
-        format_args!(",\"return_type\":\"{}\",\"body\":", f.return_type.as_str()),
+        format_args!(",\"return_type\":\"{}\",\"body\":", f.return_type),
     );
     block(out, &f.body);
     out.push('}');
@@ -204,6 +303,24 @@ fn statement(out: &mut String, s: &Statement) {
             json::push(out, format_args!(",\"local\":{},\"value\":", local.0));
             expression(out, value);
         }
+        StatementKind::Assign {
+            local,
+            index,
+            value,
+        } => {
+            open(out, "Assign", s.node);
+            json::push(out, format_args!(",\"local\":{},\"index\":", local.0));
+            optional(out, index.as_deref());
+            out.push_str(",\"value\":");
+            expression(out, value);
+        }
+        StatementKind::If(condition, then_block) => {
+            open(out, "IfStatement", s.node);
+            out.push_str(",\"condition\":");
+            expression(out, condition);
+            out.push_str(",\"then\":");
+            block(out, then_block);
+        }
         StatementKind::Return(value) => {
             open(out, "Return", s.node);
             out.push_str(",\"value\":");
@@ -223,6 +340,17 @@ fn statement(out: &mut String, s: &Statement) {
             out.push_str(",\"body\":");
             block(out, body);
         }
+        StatementKind::ForEach {
+            variable,
+            array,
+            body,
+        } => {
+            open(out, "ForEach", s.node);
+            json::push(out, format_args!(",\"local\":{},\"array\":", variable.0));
+            expression(out, array);
+            out.push_str(",\"body\":");
+            block(out, body);
+        }
         StatementKind::Expression(value) => {
             open(out, "ExpressionStatement", s.node);
             out.push_str(",\"value\":");
@@ -235,7 +363,7 @@ fn statement(out: &mut String, s: &Statement) {
 /// Writes the fields every expression has and leaves the object open.
 fn open_expression(out: &mut String, kind: &str, e: &Expr) {
     open(out, kind, e.node);
-    json::push(out, format_args!(",\"type\":\"{}\"", e.ty.as_str()));
+    json::push(out, format_args!(",\"type\":\"{}\"", e.ty));
 }
 
 fn operation(out: &mut String, kind: &str, e: &Expr, operands: &[&Expr]) {
@@ -263,10 +391,28 @@ fn expression(out: &mut String, e: &Expr) {
             out.push_str(",\"value\":");
             json::string(out, value);
         }
-        ExprKind::Local(local) => {
+        ExprKind::Local(Read { local, late, last }) => {
             open_expression(out, "Local", e);
-            json::push(out, format_args!(",\"local\":{}", local.0));
+            json::push(
+                out,
+                format_args!(",\"local\":{},\"late\":{late},\"last\":{last}", local.0),
+            );
         }
+        ExprKind::Builtin(builtin, arguments) => {
+            open_expression(out, "Builtin", e);
+            json::push(
+                out,
+                format_args!(",\"function\":\"{}\",\"operands\":", builtin.name()),
+            );
+            json::array(out, arguments, expression);
+        }
+        ExprKind::Array(elements) => {
+            open_expression(out, "Array", e);
+            out.push_str(",\"operands\":");
+            json::array(out, elements, expression);
+        }
+        ExprKind::Index(array, index) => operation(out, "Index", e, &[array, index]),
+        ExprKind::Slice(array, start, end) => operation(out, "Slice", e, &[array, start, end]),
         ExprKind::Call(function, arguments) => {
             open_expression(out, "Call", e);
             json::push(

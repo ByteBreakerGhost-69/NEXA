@@ -1,4 +1,4 @@
-//! Canonical formatter for grammar v0.1 (PRD 02 section 6).
+//! Canonical formatter for grammar v0.2 (PRD 02 section 6).
 //!
 //! The output is the original token sequence with new whitespace between tokens.
 //! The syntax tree only decides where lines start, so formatting cannot change
@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 
 use crate::Options;
-use crate::ast::{Block, Expr, ExprKind, Item, Module, Statement, StatementKind};
+use crate::ast::{Block, Expr, ExprKind, Item, Module, Statement, StatementKind, TypeName};
 use crate::diagnostic::{Diagnostic, Span};
 use crate::lex::{Kind, Lexer, Token};
 use crate::parse::parse_syntax;
@@ -17,20 +17,23 @@ const INDENT: &str = "  ";
 /// Formats one module, or returns the first syntax error and no text at all.
 pub fn format(source: &[u8], options: &Options) -> Result<String, Box<Diagnostic>> {
     let module = parse_syntax(source, options)?;
-    let mut layout = Layout {
-        comments: &module.comments,
-        lines: HashMap::new(),
-    };
-    layout.module(&module);
-
     let mut lexer = Lexer::new(source);
     // Valid UTF-8 is certain: the parser has accepted the source.
     let source = std::str::from_utf8(source).unwrap_or_default();
+    let mut layout = Layout {
+        source,
+        comments: &module.comments,
+        lines: HashMap::new(),
+        types: Vec::new(),
+    };
+    layout.module(&module);
+    let mut types = layout.types.into_iter().peekable();
     let mut printer = Printer {
         source,
         out: String::with_capacity(source.len() + source.len() / 4),
         comments: module.comments.iter().copied().peekable(),
         previous: None,
+        previous_in_type: false,
         end: 0,
         level: 0,
         at_block_start: false,
@@ -41,7 +44,20 @@ pub fn format(source: &[u8], options: &Options) -> Result<String, Box<Diagnostic
         if token.kind == Kind::End {
             return Ok(printer.finish(token.span.start));
         }
-        printer.token(token, layout.lines.get(&token.span.start).copied());
+        while types.next_if(|t| t.end <= token.span.start).is_some() {}
+        let in_type = types.peek().is_some_and(|t| t.start <= token.span.start);
+        let line = layout.lines.get(&token.span.start).copied();
+        if !in_type || token.text != ">=" {
+            printer.token(token, line, in_type);
+            continue;
+        }
+        // `Array<F64>= x` has two symbols that the lexer reads as one.
+        let middle = token.span.start + 1;
+        let (mut close, mut equals) = (token, token);
+        (close.text, close.span.end) = (&token.text[..1], middle);
+        (equals.text, equals.span.start) = (&token.text[1..], middle);
+        printer.token(close, line, true);
+        printer.token(equals, None, false);
     }
 }
 
@@ -56,8 +72,11 @@ struct Line {
 
 /// Finds the tokens that start a line, keyed by their byte offset.
 struct Layout<'m> {
+    source: &'m str,
     comments: &'m [Span],
     lines: HashMap<usize, Line>,
+    /// Types with arguments, in source order and without the types inside them.
+    types: Vec<Span>,
 }
 
 impl Layout<'_> {
@@ -86,10 +105,20 @@ impl Layout<'_> {
                 }
                 Item::Function(function) => {
                     self.start_line(function.node.span.start, 0, true);
+                    for parameter in &function.parameters {
+                        self.type_name(&parameter.type_name);
+                    }
+                    self.type_name(&function.return_type);
                     self.block(&function.body, 0);
                     after_import = false;
                 }
             }
+        }
+    }
+
+    fn type_name(&mut self, type_name: &TypeName) {
+        if !type_name.arguments.is_empty() {
+            self.types.push(type_name.span);
         }
     }
 
@@ -117,8 +146,28 @@ impl Layout<'_> {
 
     fn statement(&mut self, statement: &Statement, level: usize) {
         match &statement.kind {
-            StatementKind::Let { value, .. } | StatementKind::Expression(value) => {
+            StatementKind::Let {
+                annotation, value, ..
+            } => {
+                if let Some(annotation) = annotation {
+                    self.type_name(annotation);
+                }
                 self.expression(value, level);
+            }
+            StatementKind::Expression(value) | StatementKind::BlockExpression(value) => {
+                self.expression(value, level);
+            }
+            StatementKind::Assign { target, value } => {
+                self.expression(target, level);
+                self.expression(value, level);
+            }
+            StatementKind::If(condition, then_block) => {
+                self.expression(condition, level);
+                self.block(then_block, level);
+            }
+            StatementKind::ForEach { array, body, .. } => {
+                self.expression(array, level);
+                self.block(body, level);
             }
             StatementKind::Return(value) => {
                 if let Some(value) = value {
@@ -162,25 +211,80 @@ impl Layout<'_> {
                 self.block(then_block, level);
                 self.block(else_block, level);
             }
+            ExprKind::Array {
+                elements,
+                trailing_comma,
+            } => self.array(expr.node.span, elements, *trailing_comma, level),
+            ExprKind::Index(array, index) => {
+                self.expression(array, level);
+                self.expression(index, level);
+            }
+            ExprKind::Slice { array, start, end } => {
+                self.expression(array, level);
+                self.expression(start, level);
+                self.expression(end, level);
+            }
         }
+    }
+
+    /// With a trailing comma, the brackets stand on their own lines, and the source
+    /// decides which elements share a line, so that rows of data stay rows.
+    fn array(&mut self, span: Span, elements: &[Expr], trailing_comma: bool, level: usize) {
+        if !trailing_comma {
+            for element in elements {
+                self.expression(element, level);
+            }
+            return;
+        }
+        let mut end = None;
+        for element in elements {
+            let Span { start, .. } = element.node.span;
+            if end.is_none_or(|end| self.source[end..start].contains('\n')) {
+                self.start_line(start, level + 1, false);
+            }
+            self.expression(element, level + 1);
+            end = Some(element.node.span.end);
+        }
+        let line = Line {
+            level,
+            separated: false,
+            closes_block: true,
+        };
+        // Parentheses may widen the span, so the bracket is searched for.
+        let inside = &self.source[..span.end];
+        let bracket = inside.rfind(']').expect("an array ends with a bracket");
+        self.lines.insert(bracket, line);
     }
 }
 
 fn fits_one_line(condition: &Expr, then_block: &Block, else_block: &Block) -> bool {
     let simple = |block: &Block| {
         let tail = block.tail.as_deref();
-        block.statements.is_empty() && !tail.is_some_and(contains_if)
+        block.statements.is_empty() && !tail.is_some_and(needs_lines)
     };
-    !contains_if(condition) && simple(then_block) && simple(else_block)
+    !needs_lines(condition) && simple(then_block) && simple(else_block)
 }
 
-fn contains_if(expr: &Expr) -> bool {
+/// Whether an expression contains an `if` or an array over several lines.
+fn needs_lines(expr: &Expr) -> bool {
     match &expr.kind {
         ExprKind::If(..) => true,
-        ExprKind::Call(_, arguments) => arguments.iter().any(contains_if),
-        ExprKind::Unary(_, operand) => contains_if(operand),
-        ExprKind::Binary(_, left, right) => contains_if(left) || contains_if(right),
-        _ => false,
+        ExprKind::Call(_, arguments) => arguments.iter().any(needs_lines),
+        ExprKind::Unary(_, operand) => needs_lines(operand),
+        ExprKind::Binary(_, left, right) => needs_lines(left) || needs_lines(right),
+        ExprKind::Array {
+            elements,
+            trailing_comma,
+        } => *trailing_comma || elements.iter().any(needs_lines),
+        ExprKind::Index(array, index) => needs_lines(array) || needs_lines(index),
+        ExprKind::Slice { array, start, end } => {
+            needs_lines(array) || needs_lines(start) || needs_lines(end)
+        }
+        ExprKind::Integer(_)
+        | ExprKind::Float(_)
+        | ExprKind::Boolean(_)
+        | ExprKind::String(_)
+        | ExprKind::Name(_) => false,
     }
 }
 
@@ -189,17 +293,18 @@ struct Printer<'a, C: Iterator<Item = Span>> {
     out: String,
     comments: std::iter::Peekable<C>,
     previous: Option<Token<'a>>,
+    previous_in_type: bool,
     /// Source offset just after the last printed token or comment.
     end: usize,
     /// Level of the current line, ignoring continuation lines.
     level: usize,
-    /// Nothing but a trailing comment has been printed since `{`.
+    /// Nothing but a trailing comment has been printed since `{` or `[`.
     at_block_start: bool,
     after_unary_minus: bool,
 }
 
 impl<'a, C: Iterator<Item = Span>> Printer<'a, C> {
-    fn token(&mut self, token: Token<'a>, line: Option<Line>) {
+    fn token(&mut self, token: Token<'a>, line: Option<Line>, in_type: bool) {
         let continuation = self.level + usize::from(token.text != "else");
         let comment_level = match line {
             Some(line) => line.level + usize::from(line.closes_block),
@@ -216,7 +321,10 @@ impl<'a, C: Iterator<Item = Span>> Printer<'a, C> {
             self.level = line.level;
         } else if after_comment.is_some() {
             self.new_line(continuation, false);
-        } else if !self.after_unary_minus && self.previous.is_some_and(|p| space_between(p, token))
+        } else if !self.after_unary_minus
+            && !(in_type && is_fixed(token, &["<", ">"]))
+            && !(self.previous_in_type && self.previous.is_some_and(|p| p.text == "<"))
+            && self.previous.is_some_and(|p| space_between(p, token))
         {
             self.out.push(' ');
         }
@@ -224,8 +332,9 @@ impl<'a, C: Iterator<Item = Span>> Printer<'a, C> {
         self.end = token.span.end;
         let after_operand = line.is_none() && self.previous.is_some_and(ends_operand);
         self.after_unary_minus = is_fixed(token, &["-"]) && !after_operand;
-        self.at_block_start = token.text == "{";
+        self.at_block_start = is_fixed(token, &["{", "["]);
         self.previous = Some(token);
+        self.previous_in_type = in_type;
     }
 
     fn finish(mut self, end: usize) -> String {
@@ -294,17 +403,23 @@ fn is_fixed(token: Token, texts: &[&str]) -> bool {
 fn ends_operand(token: Token) -> bool {
     match token.kind {
         Kind::Identifier | Kind::Integer | Kind::Float | Kind::String => true,
-        Kind::Fixed => is_fixed(token, &[")", "}", "true", "false"]),
+        Kind::Fixed => is_fixed(token, &[")", "]", "}", "true", "false"]),
         Kind::End => false,
     }
 }
 
 /// Whether two tokens on the same line are separated by a space.
 fn space_between(previous: Token, next: Token) -> bool {
-    if is_fixed(next, &[";", ",", ":", ")", ".", ".."]) || is_fixed(previous, &["(", ".", ".."]) {
+    if is_fixed(next, &[";", ",", ":", ")", "]", ".", ".."])
+        || is_fixed(previous, &["(", "[", ".", ".."])
+    {
         return false;
     }
     if is_fixed(next, &["("]) && previous.kind == Kind::Identifier {
+        return false;
+    }
+    // After an operand, `[` is an index; elsewhere it starts an array.
+    if is_fixed(next, &["["]) && ends_operand(previous) {
         return false;
     }
     !(is_fixed(previous, &["{"]) && is_fixed(next, &["}"]))

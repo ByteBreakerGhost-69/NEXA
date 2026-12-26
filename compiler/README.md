@@ -1,6 +1,6 @@
 # NEXA compiler
 
-Parses, type-checks, formats, and runs single-module programs in grammar v0.1 (PRD 02). `../IMPLEMENTATION_STATUS.md` lists what exists and how it was tested.
+Parses, type-checks, formats, and runs single-module programs in grammar v0.2 (PRD 02). `../IMPLEMENTATION_STATUS.md` lists what exists and how it was tested.
 
 ## Install
 

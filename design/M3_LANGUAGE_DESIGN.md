@@ -1,6 +1,6 @@
 # M3 Language Design — Grammar v0.2
 
-**Status:** proposal for the project owner; nothing here is implemented. After acceptance, the rules move into PRDs 02, 03, and 04, and this file becomes history.
+**Status:** accepted on 2026-12-26 (ADR-016). Slice 1 is implemented: its rules are now in PRDs 02, 03, and 04, which take precedence. The rest is planned.
 **Decided by the project owner on 2026-12-25:** the first element has index 0, and `var` declares variables that can change.
 
 `design/grammar_check.py` reads the grammar in section 9 and every example in this file. It checks that each example has exactly one reading.
@@ -304,7 +304,8 @@ statement       = let_decl | var_decl | assignment | return_stmt | for_stmt | if
                 | block_stmt | expression_stmt ;
 let_decl        = "let", identifier, [ ":", type ], "=", expression, ";" ;
 var_decl        = "var", identifier, [ ":", type ], "=", expression, ";" ;
-assignment      = identifier, [ "[", index, "]" | ".", identifier ], "=", expression, ";" ;
+assignment      = identifier, [ "[", expression, [ ",", expression ], "]" | ".", identifier ],
+                  "=", expression, ";" ;
 return_stmt     = "return", [ expression ], ";" ;
 for_stmt        = "for", identifier, "in", expression, [ "..", expression ], block ;
 if_stmt         = "if", expression, block ;
@@ -346,13 +347,13 @@ binder          = "_" | identifier ;
 
 ## 11. Limits
 - Array operations repeat work without a loop. Each element they handle counts as one iteration of `max_loop_iterations`; otherwise that limit would no longer bound a run.
-- A new limit, `max_array_bytes`, bounds the memory of all arrays, counted from their lengths and element sizes, so that the outcome does not depend on the machine.
+- A new limit, `max_array_bytes`, bounds the memory of all arrays, counted from their number, lengths, and element sizes, so that the outcome does not depend on the machine.
 - A copy that ADR-003 requires is not counted. A program can still be slow within its limits.
 
 ## 12. Beyond the catalog
-Six M3 requirements exist: TYPE-003, 004, 005, 006, 011, and 012. The roadmap also names records, enums, and arrays, but no requirement describes them. After acceptance, these would be added to PRD 36, all PREVIEW_1, M3, and MUST:
+Six M3 requirements exist: TYPE-003, 004, 005, 006, 011, and 012. The roadmap also names records, enums, and arrays, but no requirement describes them. These were added to PRD 36 on 2026-12-26, all PREVIEW_1, M3, and MUST:
 
-| Proposed ID | Requirement |
+| ID | Requirement |
 |---|---|
 | SEM-010 | `var` and assignment change only the function's own variables and never another value |
 | TYPE-013 | Arrays hold one element type; indexing and elementwise operations are checked |

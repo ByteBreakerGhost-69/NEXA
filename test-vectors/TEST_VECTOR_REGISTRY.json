@@ -1,6 +1,6 @@
 {
   "registry_version": "1.1",
-  "grammar_version": "0.1",
+  "grammar_version": "0.2",
   "note": "Every listed input has exactly one expected oracle. evidence_kind states how the input is tested (PRD 40 section 4).",
   "vectors": [
     {
@@ -9,7 +9,7 @@
       "expected": "test-vectors/expected/MVP-SYN-VALID-001.expected.json",
       "tier": "MVP",
       "category": "syntax",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -19,7 +19,7 @@
       "expected": "test-vectors/expected/MVP-SYN-INVALID-001.expected.json",
       "tier": "MVP",
       "category": "syntax",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -29,7 +29,7 @@
       "expected": "test-vectors/expected/MVP-LEX-INVALID-001.expected.json",
       "tier": "MVP",
       "category": "lexing",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -39,7 +39,7 @@
       "expected": "test-vectors/expected/MVP-NAME-INVALID-001.expected.json",
       "tier": "MVP",
       "category": "name_resolution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -49,7 +49,7 @@
       "expected": "test-vectors/expected/MVP-DECL-INVALID-001.expected.json",
       "tier": "MVP",
       "category": "name_resolution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -59,7 +59,7 @@
       "expected": "test-vectors/expected/MVP-TYPE-INVALID-001.expected.json",
       "tier": "MVP",
       "category": "type_check",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -69,7 +69,7 @@
       "expected": "test-vectors/expected/MVP-TYPE-INVALID-002.expected.json",
       "tier": "MVP",
       "category": "type_check",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -79,7 +79,7 @@
       "expected": "test-vectors/expected/MVP-FEATURE-INVALID-001.expected.json",
       "tier": "MVP",
       "category": "feature_gate",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -89,7 +89,7 @@
       "expected": "test-vectors/expected/MVP-RESOURCE-001.expected.json",
       "tier": "MVP",
       "category": "resource_limit",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -99,9 +99,109 @@
       "expected": "test-vectors/expected/MVP-ICE-001.expected.json",
       "tier": "MVP",
       "category": "internal_fault_injection",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-ARRAY-VALID-001",
+      "input": "test-vectors/preview1/arrays/valid/growth.nx",
+      "expected": "test-vectors/expected/P1-ARRAY-VALID-001.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-ARRAY-VALID-002",
+      "input": "test-vectors/preview1/arrays/valid/variance.nx",
+      "expected": "test-vectors/expected/P1-ARRAY-VALID-002.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-ARRAY-VALID-003",
+      "input": "test-vectors/preview1/arrays/valid/value_semantics.nx",
+      "expected": "test-vectors/expected/P1-ARRAY-VALID-003.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-ARRAY-VALID-004",
+      "input": "test-vectors/preview1/arrays/valid/slices.nx",
+      "expected": "test-vectors/expected/P1-ARRAY-VALID-004.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-VAR-VALID-001",
+      "input": "test-vectors/preview1/arrays/valid/accumulate.nx",
+      "expected": "test-vectors/expected/P1-VAR-VALID-001.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-ARRAY-INVALID-001",
+      "input": "test-vectors/preview1/arrays/invalid/index.nx",
+      "expected": "test-vectors/expected/P1-ARRAY-INVALID-001.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "RUNTIME_ERROR",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-ARRAY-INVALID-002",
+      "input": "test-vectors/preview1/arrays/invalid/lengths.nx",
+      "expected": "test-vectors/expected/P1-ARRAY-INVALID-002.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "RUNTIME_ERROR",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-ARRAY-INVALID-003",
+      "input": "test-vectors/preview1/arrays/invalid/untyped_empty.nx",
+      "expected": "test-vectors/expected/P1-ARRAY-INVALID-003.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "type_check",
+      "grammar_version": "0.2",
+      "expected_result": "REJECT",
+      "evidence_kind": "PARSE_TESTED"
+    },
+    {
+      "vector_id": "P1-ARRAY-INVALID-004",
+      "input": "test-vectors/preview1/arrays/invalid/mixed_elements.nx",
+      "expected": "test-vectors/expected/P1-ARRAY-INVALID-004.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "type_check",
+      "grammar_version": "0.2",
+      "expected_result": "REJECT",
+      "evidence_kind": "PARSE_TESTED"
+    },
+    {
+      "vector_id": "P1-VAR-INVALID-001",
+      "input": "test-vectors/preview1/arrays/invalid/assign_parameter.nx",
+      "expected": "test-vectors/expected/P1-VAR-INVALID-001.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "type_check",
+      "grammar_version": "0.2",
+      "expected_result": "REJECT",
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "P1-CONTRACT-INVALID-001",
@@ -219,7 +319,7 @@
       "expected": "test-vectors/expected/SCHEMA-DIAG-INVALID-001.expected.json",
       "tier": "MVP",
       "category": "schema_negative",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "SCHEMA_TESTED"
     },
@@ -269,7 +369,7 @@
       "expected": "test-vectors/expected/MVP-EXAMPLE-001.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -299,7 +399,7 @@
       "expected": "test-vectors/expected/MVP-LEX-VALID-001.expected.json",
       "tier": "MVP",
       "category": "lexing",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -309,7 +409,7 @@
       "expected": "test-vectors/expected/MVP-EXEC-IF-001.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -319,7 +419,7 @@
       "expected": "test-vectors/expected/MVP-EXEC-FOR-001.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -329,7 +429,7 @@
       "expected": "test-vectors/expected/MVP-EXEC-F64-DIV-001.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -339,7 +439,7 @@
       "expected": "test-vectors/expected/MVP-ARITH-INVALID-001.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "RUNTIME_ERROR",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -349,7 +449,7 @@
       "expected": "test-vectors/expected/MVP-ARITH-INVALID-002.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "RUNTIME_ERROR",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -359,7 +459,7 @@
       "expected": "test-vectors/expected/MVP-SYN-VALID-002.expected.json",
       "tier": "MVP",
       "category": "syntax",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -369,7 +469,7 @@
       "expected": "test-vectors/expected/MVP-SYN-INVALID-002.expected.json",
       "tier": "MVP",
       "category": "syntax",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -379,7 +479,7 @@
       "expected": "test-vectors/expected/MVP-SYN-INVALID-003.expected.json",
       "tier": "MVP",
       "category": "syntax",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -389,7 +489,7 @@
       "expected": "test-vectors/expected/MVP-LEX-INVALID-002.expected.json",
       "tier": "MVP",
       "category": "lexing",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -398,8 +498,8 @@
       "input": "test-vectors/mvp/syntax/invalid/unknown_type_name.nx",
       "expected": "test-vectors/expected/MVP-SYN-INVALID-004.expected.json",
       "tier": "MVP",
-      "category": "syntax",
-      "grammar_version": "0.1",
+      "category": "type_check",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -419,7 +519,7 @@
       "expected": "test-vectors/expected/SCHEMA-DIAG-INVALID-002.expected.json",
       "tier": "MVP",
       "category": "schema_negative",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "SCHEMA_TESTED"
     },
@@ -429,7 +529,7 @@
       "expected": "test-vectors/expected/MVP-DECL-INVALID-002.expected.json",
       "tier": "MVP",
       "category": "name_resolution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -438,8 +538,8 @@
       "input": "test-vectors/mvp/bindings/invalid/reassignment.nx",
       "expected": "test-vectors/expected/MVP-BIND-INVALID-001.expected.json",
       "tier": "MVP",
-      "category": "syntax",
-      "grammar_version": "0.1",
+      "category": "type_check",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -449,7 +549,7 @@
       "expected": "test-vectors/expected/MVP-BIND-INVALID-002.expected.json",
       "tier": "MVP",
       "category": "name_resolution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -459,7 +559,7 @@
       "expected": "test-vectors/expected/MVP-BIND-VALID-001.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -469,7 +569,7 @@
       "expected": "test-vectors/expected/MVP-NAME-INVALID-002.expected.json",
       "tier": "MVP",
       "category": "name_resolution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -479,7 +579,7 @@
       "expected": "test-vectors/expected/MVP-TYPE-INVALID-003.expected.json",
       "tier": "MVP",
       "category": "type_check",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -489,7 +589,7 @@
       "expected": "test-vectors/expected/MVP-TYPE-INVALID-004.expected.json",
       "tier": "MVP",
       "category": "type_check",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -499,7 +599,7 @@
       "expected": "test-vectors/expected/MVP-TYPE-INVALID-005.expected.json",
       "tier": "MVP",
       "category": "type_check",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
       "evidence_kind": "PARSE_TESTED"
     },
@@ -509,7 +609,7 @@
       "expected": "test-vectors/expected/MVP-TYPE-VALID-001.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -519,7 +619,7 @@
       "expected": "test-vectors/expected/MVP-NUM-001.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -529,7 +629,7 @@
       "expected": "test-vectors/expected/MVP-NUM-002.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -539,7 +639,7 @@
       "expected": "test-vectors/expected/MVP-NUM-003.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -549,7 +649,7 @@
       "expected": "test-vectors/expected/MVP-NUM-004.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -559,7 +659,7 @@
       "expected": "test-vectors/expected/MVP-NUM-005.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -569,7 +669,7 @@
       "expected": "test-vectors/expected/MVP-NUM-006.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -579,7 +679,7 @@
       "expected": "test-vectors/expected/MVP-ARITH-INVALID-003.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "RUNTIME_ERROR",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -589,7 +689,7 @@
       "expected": "test-vectors/expected/MVP-ARITH-INVALID-004.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "RUNTIME_ERROR",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -599,7 +699,7 @@
       "expected": "test-vectors/expected/MVP-ARITH-INVALID-005.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "RUNTIME_ERROR",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -609,7 +709,7 @@
       "expected": "test-vectors/expected/MVP-EXEC-ORDER-001.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "RUNTIME_ERROR",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -619,7 +719,7 @@
       "expected": "test-vectors/expected/MVP-EXEC-ORDER-002.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "RUNTIME_ERROR",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -629,7 +729,7 @@
       "expected": "test-vectors/expected/MVP-EXEC-LOGIC-001.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -639,7 +739,7 @@
       "expected": "test-vectors/expected/MVP-EXEC-CALL-001.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -649,7 +749,7 @@
       "expected": "test-vectors/expected/MVP-EXEC-FOR-002.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -659,7 +759,7 @@
       "expected": "test-vectors/expected/MVP-EXEC-STRING-001.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -669,7 +769,7 @@
       "expected": "test-vectors/expected/MVP-MAIN-INVALID-001.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "RUNTIME_ERROR",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -679,7 +779,7 @@
       "expected": "test-vectors/expected/MVP-MAIN-INVALID-002.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "RUNTIME_ERROR",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -689,7 +789,7 @@
       "expected": "test-vectors/expected/MVP-RESOURCE-002.expected.json",
       "tier": "MVP",
       "category": "resource_limit",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "RUNTIME_ERROR",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -699,7 +799,7 @@
       "expected": "test-vectors/expected/MVP-RESOURCE-003.expected.json",
       "tier": "MVP",
       "category": "resource_limit",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "RUNTIME_ERROR",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -709,7 +809,7 @@
       "expected": "test-vectors/expected/MVP-RESOURCE-004.expected.json",
       "tier": "MVP",
       "category": "resource_limit",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "RUNTIME_ERROR",
       "evidence_kind": "EXECUTION_TESTED"
     },
@@ -719,7 +819,7 @@
       "expected": "test-vectors/expected/MVP-EXAMPLE-002.expected.json",
       "tier": "MVP",
       "category": "execution",
-      "grammar_version": "0.1",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
       "evidence_kind": "EXECUTION_TESTED"
     }

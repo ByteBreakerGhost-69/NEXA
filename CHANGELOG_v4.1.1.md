@@ -76,7 +76,16 @@ See the due dates in `ADR/README.md`.
 ## M3 preparation
 - `spikes/m3.0-memory/` and the accepted revision of ADR-003: value semantics with last-use hand-over.
 - `spikes/m3.1-arrays/` and the accepted ADR-008: typed buffers, a bitmap for missing values, and column-major matrices.
-- `design/M3_LANGUAGE_DESIGN.md`, the proposed language for M3, with ADR-016 and `design/grammar_check.py`. Nothing in it is implemented.
+- `design/M3_LANGUAGE_DESIGN.md`, the accepted language of M3, with ADR-016 and `design/grammar_check.py`.
+
+## Added in M3 slice 1
+- Grammar v0.2 (PRD 02 section 4.5): `var`, assignment, `if` without `else`, arrays, slices, and `for` over arrays. `match`, `Some`, `None`, `Ok`, and `Err` are reserved.
+- PRD 03 section 3.3 and PRD 04 section 4.2: variables, arrays, and the functions `length`, `push`, `repeat`, `sum`, and `to_f64`. The new limit `max_array_bytes`.
+- Requirements SEM-010, TYPE-013, TYPE-014, TYPE-015, and RT-006, approved with ADR-016. The catalog now has 182 requirements, 170 of them active.
+- Codes `NEXA-BIND-0001`, `NEXA-TYPE-0006`, `NEXA-INDEX-0001`, `NEXA-SHAPE-0001`, and `NEXA-RANGE-0001`.
+- Ten Preview 1 vectors. `MVP-BIND-INVALID-001` and `MVP-SYN-INVALID-004` have new expected codes, because v0.2 reports assignment to a `let` and an unknown type after parsing.
+- Schemas `ast`, `hir`, and `value` are version 0.2.
+- The interactive session remembers changes to variables.
 
 ## Known issues not addressed
 `schemas/ir-envelope.schema.json` still lists HIR as a level, but cannot hold literal values or symbols. HIR uses its own schema; the envelope is to be revised for MIR in M6. M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `currency_implicit.nx` omits a return type; `NUM-006` is scheduled at M12.

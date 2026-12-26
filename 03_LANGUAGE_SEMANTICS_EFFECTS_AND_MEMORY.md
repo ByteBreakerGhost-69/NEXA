@@ -16,6 +16,7 @@ Specify runtime meaning independently of syntax, compiler implementation, or AI 
 | `SEM-007` | Define the panic/abort boundary and prevent panic/abort from being silently converted into ordinary success. | MVP | M2 |
 | `SEM-008` | Defer concurrency semantics until the memory/ownership model and concurrency conformance suite are approved. | DEFERRED | — |
 | `SEM-009` | Define initialization, immutable binding, and reassignment rules for the MVP subset. | MVP | M2 |
+| `SEM-010` | Assignment changes only a `var` variable of the same function, never another value. | PREVIEW_1 | M3 |
 
 These IDs are references to PRD 36; PRD 36 is the sole normative source. Legacy local IDs are mapped in `ID_MIGRATION_MAP_v4.1.md`.
 
@@ -38,24 +39,47 @@ Exceeding a limit ends the program with `NEXA-RESOURCE-0001`, with `data.limit` 
 
 | Limit | Counts | Reported at |
 |---|---|---|
-| `max_loop_iterations` | Iterations of all loops during the whole run | The `for` statement |
+| `max_loop_iterations` | Iterations of all loops during the whole run, and elements that array operations handle (section 3.3) | The `for` statement or the operation |
 | `max_calls` | Function calls during the whole run, without `main` | The call expression |
 | `max_call_depth` | Function calls in progress, without `main` | The call expression |
 | `max_evaluation_depth` | Expressions and blocks in progress, in all active calls. It bounds the stack, which call depth alone does not. | The expression or block |
 | `max_variables` | Variables and parameters of all functions in progress. It bounds memory. | The call expression, or the name `main` |
+| `max_array_bytes` | Bytes of all arrays that exist at the same time: 64 for each array, and for each element 8 (`I64`, `F64`), 1 (`Bool`), 16 (`String`), or 24 (an inner array). Slices share the array they were cut from. | The operation that needs more |
 
-Loops and calls are the only ways to repeat work, so the first two limits bound the length of every run.
+Loops, calls, and array operations are the only ways to repeat work, so the first two limits bound the length of every run. A copy that section 3.3 requires is not counted.
 
 A host may also stop a run from outside. That is reported as `NEXA-RESOURCE-0001` without `data`, and is the only outcome that depends on timing.
 
 ### 3.2 Outcome of a run (normative)
 A run ends in exactly one of three ways: a value of the return type of `main`, a diagnostic about the program, or `NEXA-INTERNAL-0001` when the compiler itself fails. A failure is never reported as a value, and no partial result accompanies an error.
 
+### 3.3 Variables and arrays (Preview 1; ADR-003, ADR-008, and ADR-016)
+- `var name = value;` declares a variable that `name = value;` replaces later. The type stays the same. `let` bindings, parameters, and loop variables never change.
+- `name[i] = value;` replaces `name` by an array that differs in one element. The index is evaluated first, then the value, and then the index is checked.
+- Arrays are values. A change to one variable is never visible through another variable, in a caller, or in a loop that is already running over the array.
+- Evaluation stays left to right. A variable that an expression has already read keeps the value it had then, even if a later part of the expression assigns to it.
+- `for x in array { }` evaluates the array once and binds each element in order.
+- The first element has index 0. `a[i]` needs `0 <= i < length`, and `a[i..j]` needs `0 <= i <= j <= length`; otherwise the result is `NEXA-INDEX-0001`, at the index or at the whole slice.
+- Arithmetic works element by element on two arrays of the same length, or on an array and a single value. Different lengths are `NEXA-SHAPE-0001`; nothing is repeated to fit. An error in one element names the first index where it occurs.
+- Two arrays are equal when their lengths and all their elements are. An array that contains NaN therefore does not equal itself.
+
+| Function | Result |
+|---|---|
+| `length(a)` | The number of elements |
+| `push(a, x)` | The array with `x` after its last element |
+| `repeat(x, n)` | `n` copies of `x`; a negative `n` is `NEXA-RANGE-0001` |
+| `sum(a)` | The sum in index order, starting at 0. An `I64` overflow on the way is an error even if the total would fit |
+| `to_f64(n)` | The `I64` as `F64`; `NEXA-RANGE-0001` if `F64` cannot hold it exactly |
+
+Elementwise operations, `repeat`, `sum`, and comparisons of arrays count each element toward `max_loop_iterations`.
+
+An implementation may share storage and change it in place as long as no program can tell. The interpreter copies an array when it changes while another live value uses the same storage. The last use of a variable hands its storage over, so building an array in a loop does not copy it.
+
 ## 4. Effects and optimizer boundary
 MVP programs are treated as pure except for interpreter-level output in the CLI harness. Observable effects (`IO`, `State`, `Random`, `Device`, `Async`, `Unsafe`, `Foreign`) are introduced only in their assigned later milestone. An optimizer may not reorder observable effects. A pure MVP function has an empty effect set by definition.
 
 ## 5. Ownership and memory design
-The exact safe-memory model is not selected yet. M0 records an ADR comparing ownership/borrowing and region-based approaches. No Rust-equivalent safety claim is permitted before the rules, aliasing model, resource lifecycle, and adversarial test suite exist. Concurrency and manual resource ownership remain deferred.
+ADR-003 selects value semantics with reference-counted storage; section 3.3 states what programs see. No Rust-equivalent safety claim is permitted before the rules, aliasing model, resource lifecycle, and adversarial test suite exist. Concurrency and manual resource ownership remain deferred.
 
 ## 6. LLVM/backend semantic boundary
 If a later backend uses LLVM, NEXA must specify an explicit semantic mapping for overflow, invalid operations, memory accesses, poison/undef propagation, and observable effects. Backend semantics must not accidentally strengthen assumptions beyond NEXA source semantics. Backend lowering is Preview 2, not an MVP dependency.

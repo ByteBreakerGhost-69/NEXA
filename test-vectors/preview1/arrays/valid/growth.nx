@@ -1,0 +1,19 @@
+module preview.growth;
+
+// Growth from one period to the next.
+fn growth(level: Array<F64>) -> Array<F64> {
+  var out: Array<F64> = [];
+  for t in 1..length(level) {
+    out = push(out, level[t] / level[t - 1] - 1.0);
+  }
+  out
+}
+
+fn mean(x: Array<F64>) -> F64 {
+  sum(x) / to_f64(length(x))
+}
+
+fn main() -> F64 {
+  let gdp = [100.0, 104.0, 109.2];
+  mean(growth(gdp))
+}

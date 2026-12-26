@@ -31,6 +31,9 @@ Dependent types, arbitrary type-level computation, general theorem-prover integr
 | `TYPE-010` | Missing values are not silently coerced to NaN or silently dropped from observations. | PREVIEW_2 | M7 |
 | `TYPE-011` | Type diagnostics expose the failed generic/refinement constraint chain where supported. | PREVIEW_1 | M3 |
 | `TYPE-012` | Reject Probability values outside the closed interval [0,1] through a checked constructor or proof-backed refinement. | PREVIEW_1 | M3 |
+| `TYPE-013` | Arrays hold one element type, and indexing and elementwise operations are checked. | PREVIEW_1 | M3 |
+| `TYPE-014` | Absence and failure are explicit through Option, Result, and exhaustive match. | PREVIEW_1 | M3 |
+| `TYPE-015` | Records and enums are distinct named types. | PREVIEW_1 | M3 |
 
 These IDs are references to PRD 36; PRD 36 is the sole normative source. Legacy local IDs are mapped in `ID_MIGRATION_MAP_v4.1.md`.
 
@@ -56,6 +59,18 @@ Operators and statements:
 - The value of an expression statement is discarded. A `for` body has type `Unit`.
 
 Checking reports one error: a duplicate function first, then an unknown import, then the first error in the function bodies in source order.
+
+### 4.2 Preview 1 rules (normative as implemented; ADR-016)
+Variables and arrays, M3 slice 1:
+- Assigning to anything but a `var` variable is `NEXA-BIND-0001` at its name. The new value must have the variable's type.
+- `Array<T>` holds elements of one type `T`, which may be an array but not `Unit`. An unknown type name is `NEXA-NAME-0001`.
+- `[]` takes its type from the place that requires one: an annotation, parameter, return type, assignment, element, or the other operand to its left. Without such a place it is `NEXA-TYPE-0006`. The elements of any other literal must have the type of the first one, or the required type.
+- `+`, `-`, `*`, and `/` also take two arrays of `I64` or of `F64`, or such an array and a single value of its element type; `%` does so for `I64`. Unary `-` takes an array of numbers. `==` and `!=` take two arrays of one type. `<` and the other orderings do not take arrays.
+- An index and the bounds of a slice are `I64`. `for x in e` needs an array.
+- The functions of PRD 03 section 3.3 can be called from every module. A function of the module with the same name replaces them.
+- The block of an `if` without `else` has type `Unit`. So does an `if` with `else` that ends a statement without a semicolon; any other value there is `NEXA-TYPE-0001`, because it would be lost.
+
+The types in all function signatures are resolved before the first function body is checked.
 
 ## 5. Unit and currency distinction
 Physical/economic dimensions such as time may be composed under the bounded unit algebra. Currency is a domain identity with code and valuation context, not a physical dimension. USD and IDR are distinct currency types. Conversion requires an explicit dated exchange-rate observation with source and direction. A currency mismatch diagnostic must say **incompatible currencies**, not incompatible dimensions.

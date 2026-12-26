@@ -186,6 +186,12 @@ impl Generator {
     }
 
     fn type_name(&mut self) {
+        if self.random.one_in(4) {
+            self.both("Array");
+            self.both("<");
+            self.type_name();
+            return self.both(">");
+        }
         let name = self.random.pick(TYPES);
         self.both(name);
     }
@@ -227,9 +233,10 @@ impl Generator {
     fn block(&mut self, depth: usize) {
         self.both("{");
         for _ in 0..self.random.below(3) {
-            match self.random.below(4) {
+            match self.random.below(7) {
                 0 => {
-                    self.both("let");
+                    let word = self.random.pick(&["let", "var"]);
+                    self.both(word);
                     self.name();
                     if self.random.one_in(2) {
                         self.both(":");
@@ -254,6 +261,35 @@ impl Generator {
                     self.both("..");
                     self.expression(0, depth);
                     self.block(depth - 1);
+                }
+                3 => {
+                    self.name();
+                    if self.random.one_in(2) {
+                        self.both("[");
+                        self.expression(0, depth);
+                        self.both("]");
+                    }
+                    self.both("=");
+                    self.expression(0, depth);
+                    self.both(";");
+                }
+                4 if depth > 0 => {
+                    self.both("for");
+                    self.name();
+                    self.both("in");
+                    self.expression(0, depth);
+                    self.block(depth - 1);
+                }
+                5 if depth > 0 => {
+                    self.both("if");
+                    self.expression(0, depth);
+                    self.block(depth - 1);
+                    if self.random.one_in(2) {
+                        self.both("else");
+                        self.block(depth - 1);
+                        // Anything that starts with `-` or `[` would continue it.
+                        self.all("return ;");
+                    }
                 }
                 _ => {
                     self.expression(0, depth);
@@ -300,7 +336,7 @@ impl Generator {
     }
 
     fn primary(&mut self, depth: usize) {
-        match self.random.below(if depth == 0 { 2 } else { 4 }) {
+        match self.random.below(if depth == 0 { 2 } else { 6 }) {
             0 => self.name(),
             1 => {
                 let atom = self.random.pick(ATOMS);
@@ -316,6 +352,27 @@ impl Generator {
                     self.expression(0, depth - 1);
                 }
                 self.both(")");
+            }
+            3 => {
+                self.both("[");
+                let elements = self.random.below(4);
+                for i in 0..elements {
+                    self.expression(0, depth - 1);
+                    if i + 1 < elements || self.random.one_in(3) {
+                        self.both(",");
+                    }
+                }
+                self.both("]");
+            }
+            4 => {
+                self.primary(depth - 1);
+                self.both("[");
+                self.expression(0, depth - 1);
+                if self.random.one_in(2) {
+                    self.both("..");
+                    self.expression(0, depth - 1);
+                }
+                self.both("]");
             }
             _ => {
                 self.both("if");

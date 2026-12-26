@@ -66,6 +66,7 @@ Text shown from source files has control and text-direction characters replaced.
 
 - An input is an expression, statements, or functions. It is placed in a module with everything defined before, and checked and run by the ordinary compiler. The session adds no language rules.
 - Defining a name again replaces it. Variables are evaluated again for every input, so a value computed from a replaced name changes too. An input with an error changes nothing.
+- A statement that changes a `var` variable of the session is kept and evaluated again as well. Declaring the variable again drops the statements that changed it. The session shows each changed variable, and shortens arrays of more than 20 elements.
 - Commands start with `/`: `help`, `run`, `check`, `fmt`, `load`, `list`, `type`, `save`, `clear`, and `exit`.
 - Esc or Ctrl+C stops a running program. The normal execution limits apply.
 - `/save` writes the session as a program and never replaces a file. History is kept only until the session ends.

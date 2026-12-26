@@ -1,13 +1,14 @@
 //! What an interactive session remembers and how it evaluates input. Nothing here
 //! touches the terminal.
 //!
-//! Grammar v0.1 only has whole modules. Each input is therefore placed in a module
+//! The grammar only has whole modules. Each input is therefore placed in a module
 //! together with everything defined before, and that module is checked and run like
 //! any other program. The session adds no rules of its own to the language.
 
+use std::collections::BTreeSet;
 use std::sync::atomic::AtomicBool;
 
-use nexa::ast::{Item, StatementKind as AstStatement};
+use nexa::ast::{Block, Expr, ExprKind, Item, Statement, StatementKind as AstStatement};
 use nexa::hir::{StatementKind, Type};
 use nexa::{
     Diagnostic, Location, Options, Span, Value, check, execute, format, parse, printable, render,
@@ -16,17 +17,26 @@ use nexa::{
 /// Name of the function that holds the input.
 const ENTRY: &str = "nexa_session_input";
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 struct Definition {
+    /// Empty for a statement that changes variables but declares none.
     name: String,
     text: String,
+    /// The variables that such a statement changes.
+    changes: BTreeSet<String>,
+    /// Part of the input that is being evaluated.
+    is_new: bool,
 }
+
+/// Longer arrays are shortened in the session.
+pub const SHOWN_ELEMENTS: usize = 20;
 
 #[derive(Default)]
 pub struct Session {
     functions: Vec<Definition>,
-    /// `let` statements in order. They are evaluated again for every input, which
-    /// gives the same values, because programs have no side effects.
+    /// Declarations and the statements that change variables, in order. They are
+    /// evaluated again for every input, which gives the same values, because programs
+    /// have no side effects.
     variables: Vec<Definition>,
     /// The last expression and its type, for `save`.
     last: Option<(String, Type)>,
@@ -36,7 +46,7 @@ pub struct Session {
 #[derive(Debug, PartialEq)]
 pub enum Reply {
     /// A value, with its type.
-    Value(String, &'static str),
+    Value(String, String),
     Note(String),
 }
 
@@ -88,18 +98,34 @@ impl Source {
 /// Input split into its parts.
 struct Parts {
     variables: Vec<Definition>,
-    /// Everything that is not a `let`, or nothing.
+    /// Everything that changes no variable of the session, and the value at the end.
     body: String,
     has_value: bool,
+    /// The variables that the expression at the end changes, and its text.
+    tail: (BTreeSet<String>, String),
 }
 
-pub fn show(value: &Value) -> String {
+/// A value as text, with at most `most` elements of each array.
+pub fn show(value: &Value, most: usize) -> String {
     match value {
         Value::Unit => "()".to_string(),
         Value::Bool(value) => value.to_string(),
         Value::I64(value) => value.to_string(),
         Value::F64(value) => format!("{value:?}"),
         Value::String(value) => format!("\"{}\"", printable(value)),
+        Value::Array(array) => {
+            let length = array.len();
+            let shorten = length > most;
+            let first = if shorten { most / 2 } else { length };
+            let elements = (0..first).filter_map(|i| array.get(i));
+            let mut shown: Vec<_> = elements.map(|v| show(&v, most)).collect();
+            if shorten {
+                shown.push("...".into());
+                shown.extend(array.get(length - 1).map(|v| show(&v, most)));
+                return format!("[{}] ({length} elements)", shown.join(", "));
+            }
+            format!("[{}]", shown.join(", "))
+        }
     }
 }
 
@@ -115,8 +141,8 @@ pub fn is_incomplete(text: &str) -> bool {
                 '"' => in_string = !in_string,
                 _ if in_string => {}
                 '/' if characters.peek() == Some(&'/') => break,
-                '{' | '(' => depth += 1,
-                '}' | ')' => depth -= 1,
+                '{' | '(' | '[' => depth += 1,
+                '}' | ')' | ']' => depth -= 1,
                 _ => {}
             }
         }
@@ -145,6 +171,27 @@ fn define(list: &mut Vec<Definition>, new: Definition) {
     }
 }
 
+/// Adds a statement of the session. Declaring a variable again also drops the
+/// statements that changed the old one.
+fn record(history: &mut Vec<Definition>, new: Definition) -> Result<(), String> {
+    if new.name.is_empty() {
+        history.push(new);
+        return Ok(());
+    }
+    let changed = |d: &Definition| d.changes.contains(&new.name);
+    let other = history.iter().filter(|d| changed(d));
+    if let Some(other) = other.flat_map(|d| &d.changes).find(|c| **c != new.name) {
+        return Err(format!(
+            "error: '{}' cannot be declared again, because one statement changed both it and \
+             '{other}'\n  Use another name, or /clear to start over.\n",
+            new.name
+        ));
+    }
+    history.retain(|d| !changed(d));
+    define(history, new);
+    Ok(())
+}
+
 impl Session {
     pub fn is_empty(&self) -> bool {
         self.functions.is_empty() && self.variables.is_empty()
@@ -153,7 +200,7 @@ impl Session {
     /// Names that can be completed in code.
     pub fn names(&self) -> impl Iterator<Item = &str> {
         let all = self.functions.iter().chain(&self.variables);
-        all.map(|d| &*d.name)
+        all.map(|d| &*d.name).filter(|n| !n.is_empty())
     }
 
     /// The definitions as the user wrote them.
@@ -213,7 +260,7 @@ impl Session {
         let mut functions = self.functions.clone();
         let names: Vec<_> = new.iter().map(|d| d.name.clone()).collect();
         new.into_iter().for_each(|d| define(&mut functions, d));
-        let source = module(&functions, &self.variables, &names, label, "", "Unit");
+        let source = module(&functions, &self.variables, label, "", &Type::Unit);
         let program = match parse(source.text.as_bytes(), &Options::default())
             .and_then(|module| check(&module))
         {
@@ -223,65 +270,90 @@ impl Session {
         let replies = program.functions.iter().filter(|f| names.contains(&f.name));
         let replies = replies.map(|f| {
             let parameters = f.locals[..f.parameter_count].iter();
-            let types: Vec<_> = parameters.map(|p| p.ty.as_str()).collect();
-            let (types, result) = (types.join(", "), f.return_type.as_str());
+            let types: Vec<_> = parameters.map(|p| p.ty.to_string()).collect();
+            let (types, result) = (types.join(", "), &f.return_type);
             Reply::Note(format!("defined {}({types}) -> {result}", f.name))
         });
         let replies = replies.collect();
         self.functions = functions;
+        self.functions.iter_mut().for_each(|d| d.is_new = false);
         Ok(replies)
     }
 
     fn run_statements(&mut self, input: &str, cancel: &AtomicBool) -> Answer {
-        let parts = split(input)?;
-        let new: Vec<_> = parts.variables.iter().map(|d| d.name.clone()).collect();
+        let parts = split(input, self.names())?;
         let mut variables = self.variables.clone();
-        let parts_variables = parts.variables;
-        parts_variables
-            .into_iter()
-            .for_each(|d| define(&mut variables, d));
-
-        let mut replies = Vec::new();
-        // Show each new variable, and find run-time errors before keeping it.
-        for name in &new {
-            let (value, _) = self.value(&variables, &new, name, true, cancel)?;
-            replies.push(Reply::Note(format!("{name} = {}", show(&value))));
+        let mut affected: Vec<String> = Vec::new();
+        for new in parts.variables {
+            for name in std::iter::once(&new.name).chain(&new.changes) {
+                if !name.is_empty() && !affected.contains(name) {
+                    affected.push(name.clone());
+                }
+            }
+            record(&mut variables, new)?;
         }
+        // Show each affected variable, and find run-time errors before keeping it.
+        let mut replies = self.show_variables(&variables, &affected, cancel)?;
         if !parts.body.is_empty() {
-            let (value, of) = self.value(&variables, &new, &parts.body, parts.has_value, cancel)?;
-            if parts.has_value {
-                replies.push(Reply::Value(show(&value), of.as_str()));
+            let (value, of) = self.value(&variables, &parts.body, parts.has_value, cancel)?;
+            let (changes, tail) = parts.tail;
+            if parts.has_value && (changes.is_empty() || of != Type::Unit) {
+                let shown = show(&value, SHOWN_ELEMENTS);
+                replies.push(Reply::Value(shown, of.to_string()));
+            }
+            if !changes.is_empty() {
+                // Saved with what it did, and not as the value of the session.
+                let affected: Vec<_> = changes.iter().cloned().collect();
+                variables.push(Definition {
+                    text: format!("{tail};"),
+                    changes,
+                    is_new: true,
+                    ..Definition::default()
+                });
+                replies.extend(self.show_variables(&variables, &affected, cancel)?);
+            } else if parts.has_value {
                 self.last = Some((parts.body, of));
             }
         }
+        variables.iter_mut().for_each(|d| d.is_new = false);
         self.variables = variables;
+        Ok(replies)
+    }
+
+    fn show_variables(
+        &self,
+        variables: &[Definition],
+        names: &[String],
+        cancel: &AtomicBool,
+    ) -> Answer {
+        let mut replies = Vec::new();
+        for name in names {
+            let (value, _) = self.value(variables, name, true, cancel)?;
+            let shown = show(&value, SHOWN_ELEMENTS);
+            replies.push(Reply::Note(format!("{name} = {shown}")));
+        }
         Ok(replies)
     }
 
     /// The type of an expression, without running it.
     pub fn type_of(&self, input: &str) -> Result<Type, String> {
-        let parts = split(input)?;
+        let parts = split(input, self.names())?;
         if !parts.variables.is_empty() || !parts.has_value {
             return Err("error: enter one expression\n".into());
         }
-        self.infer(&self.variables, &[], &parts.body)
+        self.infer(&self.variables, &parts.body)
     }
 
-    fn infer(
-        &self,
-        variables: &[Definition],
-        new: &[String],
-        expression: &str,
-    ) -> Result<Type, String> {
+    fn infer(&self, variables: &[Definition], expression: &str) -> Result<Type, String> {
         // As a statement, an expression may have any type.
         let closed = format!("{expression}\n;");
-        let source = module(&self.functions, variables, new, "input", &closed, "Unit");
+        let source = module(&self.functions, variables, "input", &closed, &Type::Unit);
         let program = parse(source.text.as_bytes(), &Options::default())
             .and_then(|module| check(&module))
             .map_err(|d| source.explain(*d))?;
         let entry = program.functions.last().expect("the entry function");
         Ok(match entry.body.statements.last().map(|s| &s.kind) {
-            Some(StatementKind::Expression(e)) => e.ty,
+            Some(StatementKind::Expression(e)) => e.ty.clone(),
             _ => Type::Unit,
         })
     }
@@ -290,16 +362,15 @@ impl Session {
     fn value(
         &self,
         variables: &[Definition],
-        new: &[String],
         body: &str,
         has_value: bool,
         cancel: &AtomicBool,
     ) -> Result<(Value, Type), String> {
         let of = match has_value {
-            true => self.infer(variables, new, body)?,
+            true => self.infer(variables, body)?,
             false => Type::Unit,
         };
-        let source = module(&self.functions, variables, new, "input", body, of.as_str());
+        let source = module(&self.functions, variables, "input", body, &of);
         let options = Options {
             entry: ENTRY,
             cancel: Some(cancel),
@@ -329,8 +400,8 @@ impl Session {
         }
         if !self.has_main() {
             let (body, of) = match &self.last {
-                Some((body, of)) => (&**body, of.as_str()),
-                None => ("", "Unit"),
+                Some((body, of)) => (&**body, of),
+                None => ("", &Type::Unit),
             };
             text += &format!("fn main() -> {of} {{\n");
             for v in &self.variables {
@@ -371,27 +442,29 @@ fn functions_of(items: &[Item], text: &str, mut from: usize) -> Result<Vec<Defin
         functions.push(Definition {
             name: f.name.text.to_string(),
             text: text[from..end].trim().to_string(),
+            is_new: true,
+            ..Definition::default()
         });
         from = end;
     }
     Ok(functions)
 }
 
-/// Builds the module for an input. Definitions named in `new` carry its label.
+/// Builds the module for an input. New definitions carry its label.
 fn module(
     functions: &[Definition],
     variables: &[Definition],
-    new: &[String],
     label: &str,
     body: &str,
-    result: &str,
+    result: &Type,
 ) -> Source {
     let mut source = Source {
         text: "module session;\n".into(),
         ..Source::default()
     };
-    let named = |d: &Definition, kind| match new.contains(&d.name) {
+    let named = |d: &Definition, kind| match d.is_new {
         true => label.to_string(),
+        false if d.name.is_empty() => "an earlier statement".to_string(),
         false => format!("{kind} {}", d.name),
     };
     for f in functions {
@@ -406,8 +479,85 @@ fn module(
     source
 }
 
-/// Separates `let` statements from the rest of an input.
-fn split(input: &str) -> Result<Parts, String> {
+/// Collects the names that statements and expressions assign to.
+#[derive(Default)]
+struct Changes(BTreeSet<String>);
+
+impl Changes {
+    fn block(&mut self, block: &Block) {
+        block.statements.iter().for_each(|s| self.statement(s));
+        block.tail.iter().for_each(|e| self.expression(e));
+    }
+
+    fn statement(&mut self, statement: &Statement) {
+        match &statement.kind {
+            AstStatement::Let { value, .. }
+            | AstStatement::BlockExpression(value)
+            | AstStatement::Expression(value) => self.expression(value),
+            AstStatement::Assign { target, value } => {
+                let target = match &target.kind {
+                    ExprKind::Index(array, index) => {
+                        self.expression(index);
+                        array
+                    }
+                    _ => target,
+                };
+                if let ExprKind::Name(name) = &target.kind {
+                    self.0.insert(name.text.to_string());
+                }
+                self.expression(value);
+            }
+            AstStatement::If(condition, then_block) => {
+                self.expression(condition);
+                self.block(then_block);
+            }
+            AstStatement::Return(value) => value.iter().for_each(|e| self.expression(e)),
+            AstStatement::For {
+                start, end, body, ..
+            } => {
+                self.expression(start);
+                self.expression(end);
+                self.block(body);
+            }
+            AstStatement::ForEach { array, body, .. } => {
+                self.expression(array);
+                self.block(body);
+            }
+        }
+    }
+
+    fn expression(&mut self, e: &Expr) {
+        match &e.kind {
+            ExprKind::Integer(_)
+            | ExprKind::Float(_)
+            | ExprKind::Boolean(_)
+            | ExprKind::String(_)
+            | ExprKind::Name(_) => {}
+            ExprKind::Call(_, all) | ExprKind::Array { elements: all, .. } => {
+                all.iter().for_each(|e| self.expression(e));
+            }
+            ExprKind::Unary(_, operand) => self.expression(operand),
+            ExprKind::Binary(_, a, b) | ExprKind::Index(a, b) => {
+                self.expression(a);
+                self.expression(b);
+            }
+            ExprKind::Slice { array, start, end } => {
+                self.expression(array);
+                self.expression(start);
+                self.expression(end);
+            }
+            ExprKind::If(condition, then_block, else_block) => {
+                self.expression(condition);
+                self.block(then_block);
+                self.block(else_block);
+            }
+        }
+    }
+}
+
+/// Separates what the session has to remember from the rest of an input. `known`
+/// are the names that the session has already.
+fn split<'n>(input: &str, known: impl Iterator<Item = &'n str>) -> Result<Parts, String> {
     let wrap = |input: &str| {
         let mut source = Source {
             text: format!("module session;\nfn {ENTRY}() -> Unit {{\n"),
@@ -436,21 +586,39 @@ fn split(input: &str) -> Result<Parts, String> {
         variables: Vec::new(),
         body: String::new(),
         has_value: entry.body.tail.is_some(),
+        tail: Default::default(),
     };
+    let mut known: BTreeSet<String> = known.map(str::to_string).collect();
     for statement in &entry.body.statements {
-        match &statement.kind {
-            AstStatement::Let { name, .. } => parts.variables.push(Definition {
-                name: name.text.to_string(),
-                text: text(statement.node.span),
-            }),
+        let mut changes = Changes::default();
+        changes.statement(statement);
+        let mut changes = changes.0;
+        changes.retain(|name| known.contains(name));
+        let name = match &statement.kind {
+            AstStatement::Let { name, .. } => name.text.to_string(),
             AstStatement::Return(_) => {
                 return Err("error: 'return' works only inside a function\n".into());
             }
-            _ => parts.body += &format!("{}\n", text(statement.node.span)),
-        }
+            _ if changes.is_empty() => {
+                parts.body += &format!("{}\n", text(statement.node.span));
+                continue;
+            }
+            _ => String::new(),
+        };
+        known.insert(name.clone());
+        parts.variables.push(Definition {
+            name,
+            text: text(statement.node.span),
+            changes,
+            is_new: true,
+        });
     }
     if let Some(tail) = &entry.body.tail {
+        let mut changes = Changes::default();
+        changes.expression(tail);
+        changes.0.retain(|name| known.contains(name));
         parts.body += &text(tail.node.span);
+        parts.tail = (changes.0, text(tail.node.span));
     }
     Ok(parts)
 }
@@ -496,6 +664,68 @@ mod tests {
         assert!(ask(s, "").is_empty() && ask(s, "// only a note").is_empty());
         assert!(ask(s, "1 + 1;").is_empty());
         assert!(ask(s, "for i in 0..3 { }").is_empty());
+        assert_eq!(ask(s, "[1, 2] * 2"), ["[2, 4] Array<I64>"]);
+        assert_eq!(
+            ask(s, "[[\"a\"], []]"),
+            ["[[\"a\"], []] Array<Array<String>>"]
+        );
+        assert_eq!(
+            ask(s, "repeat(0, 21)"),
+            ["[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ..., 0] (21 elements) Array<I64>"]
+        );
+    }
+
+    #[test]
+    fn changes_to_variables_are_remembered() {
+        let s = &mut Session::default();
+        assert_eq!(
+            ask(s, "var n = 1; n = n + 1; let m = n;"),
+            ["n = 2", "m = 2"]
+        );
+        assert_eq!(ask(s, "n = n * 10"), ["n = 20"]);
+        assert_eq!(ask(s, "m"), ["2 I64"]);
+        ask(s, "var out: Array<I64> = []");
+        let fill = "for i in 0..3 {\n  out = push(out, i * n);\n}";
+        assert_eq!(ask(s, fill), ["out = [0, 20, 40]"]);
+        assert_eq!(ask(s, "out[1] = 7"), ["out = [0, 7, 40]"]);
+        // An `if` with `else` is an expression, and one without is not.
+        assert_eq!(ask(s, "if n > 5 { n = 5; } else { n = 0; }"), ["n = 5"]);
+        assert_eq!(ask(s, "if n > 5 { n = 0; }"), ["n = 5"]);
+        assert_eq!(
+            ask(s, "if true { n = 6; n } else { 0 }"),
+            ["6 I64", "n = 6"]
+        );
+        assert_eq!(ask(s, "n + sum(out)"), ["53 I64"]);
+
+        let before = s.listing();
+        for (input, code) in [
+            ("m = 3", "NEXA-BIND-0001"),
+            ("missing = 3", "NEXA-NAME-0001"),
+            ("out[3] = 1", "NEXA-INDEX-0001"),
+            ("n = 1; n = 1 / 0", "NEXA-ARITH-0002"),
+        ] {
+            let e = fail(s, input);
+            assert!(e.contains(code) && e.contains("--> input:1:"), "{e}");
+            assert_eq!(s.listing(), before, "{input}");
+        }
+        let program = s.program().unwrap();
+        let value = execute(program.as_bytes(), &Options::default());
+        assert_eq!(value, Ok(Value::I64(53)), "{program}");
+        assert_eq!(s.names().collect::<Vec<_>>(), ["n", "m", "out"]);
+    }
+
+    #[test]
+    fn a_new_declaration_drops_the_changes_to_the_old_one() {
+        let s = &mut Session::default();
+        ask(s, "var a = 1; var b = 1");
+        ask(s, "a = 2");
+        assert_eq!(ask(s, "var a = 5"), ["a = 5"]);
+        ask(s, "for i in 0..2 { a = a + 1; b = b + 1; }");
+        assert_eq!(ask(s, "a * 10 + b"), ["73 I64"]);
+        assert!(fail(s, "let a = 1").contains("'b'"));
+        assert_eq!(ask(s, "a"), ["7 I64"]);
+        // A variable of a block is not the session's.
+        assert_eq!(ask(s, "for i in 0..2 { var c = i; c = 1; }"), [""; 0]);
     }
 
     #[test]
@@ -618,7 +848,7 @@ mod tests {
 
     #[test]
     fn open_brackets_continue_the_input() {
-        for text in ["fn f() -> I64 {", "(1 +", "f(1, { \"}\" ", "{ // }"] {
+        for text in ["fn f() -> I64 {", "[1,", "(1 +", "f(1, { \"}\" ", "{ // }"] {
             assert!(is_incomplete(text), "{text}");
         }
         for text in ["1 +", "fn f() { }", "\"(\"", "// (", ")", "\"\\\"(\""] {

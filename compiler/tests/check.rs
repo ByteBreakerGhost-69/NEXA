@@ -130,6 +130,12 @@ fn type_mismatches_are_reported_where_they_occur() {
             ("if b { } else { 1 }", "else { |1"),
             ("if b { return 1; } else { 2 }", "else { |2"),
             ("for i in 0..1 { i } a", "{ |i"),
+            ("for i in 0 { } a", "in |0"),
+            // An `if` without `else` is a statement and has no value.
+            ("if b { 1 }", "{ |1"),
+            ("if b { }", " |}"),
+            ("if a { } a", "if |a"),
+            ("if b { 1 } else { 2 } a", "if b { 1 } else { 2 }"),
         ],
     );
 }
@@ -245,7 +251,7 @@ fn every_expression_has_the_right_type() {
     let ExprKind::Compare(_, product, _) = &tail.kind else {
         panic!("{tail:?}")
     };
-    assert_eq!((tail.ty, product.ty), (Type::Bool, Type::F64));
+    assert_eq!((&tail.ty, &product.ty), (&Type::Bool, &Type::F64));
 }
 
 #[test]
@@ -259,7 +265,7 @@ fn names_resolve_to_the_innermost_declaration() {
         panic!()
     };
     let local = |tail: &Option<Box<Expr>>| match tail.as_ref().unwrap().kind {
-        ExprKind::Local(id) => id.0,
+        ExprKind::Local(read) => read.local.0,
         _ => panic!(),
     };
     assert_eq!((local(&then_block.tail), local(&else_block.tail)), (5, 4));
@@ -287,6 +293,9 @@ fn the_default_limits_also_protect_the_checker() {
             deep(63, "if b { ", " } else { a }"),
             format!("a{}", " + a".repeat(255)),
             format!("{}{} a", "for i in 0..1 { ".repeat(62), " }".repeat(62)),
+            format!("{}{} 0", "if b { ".repeat(62), " }".repeat(62)),
+            deep(63, "[", "][0]"),
+            format!("[a]{}[0]", "[0..1]".repeat(253)),
             deep(36, "0 + 1 * -if true or b and 1 < 2 { ", " } else { a }"),
         ] {
             let program = accept(&body(&text));

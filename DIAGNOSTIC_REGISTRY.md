@@ -17,6 +17,15 @@ This registry defines the stable baseline diagnostic codes used by the MVP golde
 | Integer division by zero | `NEXA-ARITH-0002` | `I64` `/` or `%` has a zero divisor. | MVP interpreter | Arithmetic expression span. |
 | Internal compiler error | `NEXA-INTERNAL-0001` | Fault-injected or unexpected compiler invariant failure; never use for user semantic errors. | Harness only | Source span when attributable; otherwise `no_location_reason`. |
 
+## Preview 1 codes in use
+| Category | Stable code | Meaning | Status | Expected source location |
+|---|---|---|---|---|
+| Assignment to an immutable name | `NEXA-BIND-0001` | The target of an assignment is not a `var` variable. | Preview 1 | Name in the target, plus related declaration. |
+| Undetermined type | `NEXA-TYPE-0006` | Nothing states the type of an expression such as `[]`. | Preview 1 | Expression span. |
+| Index out of range | `NEXA-INDEX-0001` | An index or slice lies outside the array. | Preview 1 | Index expression, or the whole slice. |
+| Shape mismatch | `NEXA-SHAPE-0001` | Array lengths or matrix sizes do not fit. | Preview 1 | Operation span. |
+| Value out of range | `NEXA-RANGE-0001` | A value is outside the range that a function or type accepts. | Preview 1 | Call span. |
+
 ## Preview-specific codes already used by the corpus
 - `NEXA-VERIFY-0001`: a supported contract obligation fails; expected verification status is `FAILED`.
 - `NEXA-TYPE-0003`: incompatible unit/quantity operation (Preview 1).

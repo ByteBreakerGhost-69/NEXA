@@ -1,4 +1,4 @@
-//! Compares the compiler with the MVP oracles in `test-vectors/` and the diagnostic registry.
+//! Compares the compiler with the oracles in `test-vectors/` and the diagnostic registry.
 
 use std::path::{Path, PathBuf};
 
@@ -20,13 +20,18 @@ fn field<'t>(json: &'t str, key: &str) -> Option<&'t str> {
     Some(value.trim_matches('"'))
 }
 
-/// Every MVP vector whose input is source text: (id, oracle, source).
+/// Every vector of an implemented part whose input is source text: (id, oracle, source).
 fn vectors() -> Vec<(String, String, Vec<u8>)> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir(root().join("test-vectors/expected")).unwrap() {
         let oracle = std::fs::read_to_string(entry.unwrap().path()).unwrap();
         let input = field(&oracle, "input").unwrap().to_string();
-        if field(&oracle, "tier") == Some("MVP") && input.ends_with(".nx") {
+        let parts = [
+            "test-vectors/mvp/",
+            "test-vectors/preview1/arrays/",
+            "examples/mvp/",
+        ];
+        if parts.iter().any(|p| input.starts_with(p)) && input.ends_with(".nx") {
             let source = std::fs::read(root().join(input)).unwrap();
             let id = field(&oracle, "vector_id").unwrap().to_string();
             found.push((id, oracle, source));
@@ -57,14 +62,14 @@ fn summary(m: &Module) -> String {
     let types: Vec<_> = f
         .parameters
         .iter()
-        .map(|p| p.type_name.kind.as_str())
+        .map(|p| &*p.type_name.name.text)
         .collect();
     format!(
         "module {}; function {}({})->{}; tail expression {}",
         path.join("."),
         f.name.text,
         types.join(","),
-        f.return_type.kind.as_str(),
+        f.return_type.name.text,
         show(f.body.tail.as_ref().unwrap(), false)
     )
 }
@@ -97,7 +102,7 @@ fn is_result(value: &Value, expected: &str) -> bool {
 }
 
 #[test]
-fn every_mvp_source_vector_has_its_expected_outcome() {
+fn every_source_vector_has_its_expected_outcome() {
     let (mut completed, mut rejected, mut failed) = (0, 0, 0);
     for (id, oracle, source) in &vectors() {
         let options = Options::default();
@@ -130,7 +135,11 @@ fn every_mvp_source_vector_has_its_expected_outcome() {
         }
     }
     println!("completed {completed}, rejected {rejected}, failed {failed}");
-    assert_eq!((completed, rejected, failed), (20, 18, 9), "corpus changed");
+    assert_eq!(
+        (completed, rejected, failed),
+        (25, 21, 11),
+        "corpus changed"
+    );
 }
 
 /// Resource vectors that run a program under one lowered limit.

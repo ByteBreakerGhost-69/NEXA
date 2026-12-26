@@ -16,7 +16,7 @@ use crossterm::{execute, queue};
 use nexa::{GRAMMAR_VERSION, Options, PARSER_VERSION, check, format, parse, printable, render};
 
 use crate::editor::{Action, Editor, Suggestion, Suggestions, wrap};
-use crate::session::{Answer, Reply, Session, is_incomplete, show};
+use crate::session::{Answer, Reply, SHOWN_ELEMENTS, Session, is_incomplete, show};
 
 struct CommandInfo {
     name: &'static str,
@@ -375,7 +375,7 @@ impl Ui {
         }
         const WORDS: &[&str] = &[
             "return", "false", "Bool", "I64", "F64", "String", "Unit", "else", "true", "for",
-            "let", "not", "and",
+            "let", "not", "and", "var", "Array", "length", "push", "repeat", "sum", "to_f64",
         ];
         let names = self.session.names().chain(WORDS.iter().copied());
         let fitting: Vec<_> = names.filter(|n| n.starts_with(&typed)).collect();
@@ -438,7 +438,7 @@ impl Ui {
             "type" => self
                 .session
                 .type_of(argument)
-                .map(|t| vec![Reply::Note(t.as_str().into())]),
+                .map(|t| vec![Reply::Note(t.to_string())]),
             "save" => save(&self.session, argument),
             _ => match std::fs::read(argument) {
                 Err(e) => Err(format!("error: cannot read {}: {e}", printable(argument))),
@@ -563,14 +563,8 @@ fn on_file(
     let result = match command {
         "load" => return session.load(file, source),
         "run" => nexa::execute(source, &options).map(|value| {
-            let of = match &value {
-                nexa::Value::Unit => "Unit",
-                nexa::Value::Bool(_) => "Bool",
-                nexa::Value::I64(_) => "I64",
-                nexa::Value::F64(_) => "F64",
-                nexa::Value::String(_) => "String",
-            };
-            vec![Reply::Value(show(&value), of)]
+            let shown = show(&value, SHOWN_ELEMENTS);
+            vec![Reply::Value(shown, value.ty().to_string())]
         }),
         "check" => parse(source, &options)
             .and_then(|module| check(&module))

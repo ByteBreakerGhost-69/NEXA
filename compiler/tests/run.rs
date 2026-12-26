@@ -251,7 +251,26 @@ fn each_limit_allows_its_value_and_rejects_one_more() {
     type Set = fn(&mut RunLimits, u64);
     let calls = "module t; fn f(n: I64) -> I64 { if n == 0 { 0 } else { f(n - 1) } } fn main() -> I64 { f(3); f(1) }";
     let loops = "module t; fn main() -> I64 { for i in 0..3 { for j in 0..2 { } } 0 }";
-    let cases: [(&str, u64, Set, &str, &str); 5] = [
+    // The elements of `repeat`, `+`, `sum`, `==`, and `-` count, and so does the loop.
+    let work = "module t; fn main() -> I64 { let a = repeat(1, 3) + [1, 2, 3]; sum(a); a == a; for x in -a { } 0 }";
+    // Two arrays of three elements exist at the same time. The loop's array takes the
+    // place of `a`, which is not used again.
+    let bytes = "module t; fn main() -> I64 { let a = [1, 2, 3]; let b = push([4, 5], 6); a[0]; for i in 0..9 { [1, 2]; } 0 }";
+    let cases: [(&str, u64, Set, &str, &str); 7] = [
+        (
+            "max_loop_iterations",
+            18,
+            |l, v| l.max_loop_iterations = v,
+            work,
+            "for x in -a { }",
+        ),
+        (
+            "max_array_bytes",
+            2 * (64 + 24),
+            |l, v| l.max_array_bytes = v,
+            bytes,
+            "push([4, 5], 6)",
+        ),
         ("max_calls", 6, |l, v| l.max_calls = v, calls, "f(n - 1)"),
         (
             "max_call_depth",
@@ -318,6 +337,17 @@ fn the_reserved_stack_is_large_enough() {
         "for i in f()..1 { } 0",
         "g(1, f())",
         "if true and f() == 1 { 1 } else { 0 }",
+        "if f() == 1 { } 0",
+        "for i in [f()] { } 0",
+        "for i in [0] { return f(); } 0",
+        "[0][f()]",
+        "[f()][0]",
+        "length([0, 1][0..f()])",
+        "var a = [0]; a[f()] = 1; 0",
+        "sum(repeat(0, f()))",
+        "sum([1] * f())",
+        "sum(-[f()])",
+        "if [1] == [f()] { 1 } else { 0 }",
     ] {
         let source = format!(
             "module t; fn g(a: I64, b: I64) -> I64 {{ b }} fn f() -> I64 {{ {body} }} fn main() -> I64 {{ f() }}"

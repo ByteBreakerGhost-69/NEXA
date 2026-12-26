@@ -24,7 +24,7 @@ All modes share one versioned parser and semantic model. The parser never calls 
 
 These IDs are references to PRD 36; PRD 36 is the sole normative source. Legacy local IDs are mapped in `ID_MIGRATION_MAP_v4.1.md`.
 
-## 4. MVP grammar v0.1 (normative subset)
+## 4. MVP grammar v0.1 (normative subset; section 4.5 extends it)
 This grammar defines the accepted MVP surface. Any construct absent from the grammar is rejected with the unsupported-feature or parse diagnostic according to whether it is recognized as a deferred construct.
 
 ```ebnf
@@ -121,6 +121,32 @@ contract_item = "requires", expression, terminator | "ensures", expression, term
 
 A contract is part of the same function declaration, not a free-standing declaration. `requires` and `ensures` expressions resolve against the function's parameters and the reserved post-state name `result`. Exactly one contract block may bind to a function. Contract parameters and return type are inherited from that function signature; a mismatch is a grammar/type error. The contract block must occur between the function signature and body. Contracts are Preview 1 and produce `NEXA-FEATURE-0001` if used in MVP mode.
 
+### 4.5 Grammar v0.2 (Preview 1, M3)
+ADR-016 extends grammar v0.1 for M3. `design/M3_LANGUAGE_DESIGN.md` section 9 has the complete grammar; its parts become normative here as they are implemented. The compiler reads only v0.2. Every program that is valid in v0.1 keeps its meaning, except that the words below are no longer free.
+
+This part is implemented (M3 slice 1); names not defined here are those of section 4:
+```ebnf
+type            = "Bool" | "I64" | "F64" | "String" | "Unit"
+                | identifier, [ "<", type, { ",", type }, ">" ] ;
+statement       = let_decl | var_decl | assignment | return_stmt | for_stmt | if_stmt
+                | block_stmt | expression_stmt ;
+var_decl        = "var", identifier, [ ":", type ], "=", expression, ";" ;
+assignment      = identifier, [ "[", expression, "]" ], "=", expression, ";" ;
+for_stmt        = "for", identifier, "in", expression, [ "..", expression ], block ;
+if_stmt         = "if", expression, block ;
+block_stmt      = if_expr, ? next token is not "}" "-" "[" ? ;
+unary           = [ "-" | "not" ], postfix ;
+postfix         = primary, { "[", expression, [ "..", expression ], "]" } ;
+array_literal   = "[", [ expression, { ",", expression }, [ "," ] ], "]" ;
+```
+`primary` also accepts `array_literal`.
+
+- `var`, `[`, and `]` are new tokens. `match`, `Some`, `None`, `Ok`, and `Err` join the reserved deferred words, and `var` leaves them.
+- After a type, `>=` is read as `>` followed by `=`.
+- An `if` without `else` is a statement. An `if` with `else` that starts a statement needs no semicolon, but a following `-` or `[` continues it as an expression, as in `if a { 1 } else { 2 } - 3`. A semicolon separates them.
+- The target of an assignment is a name or one element of a named array, without parentheses.
+- A type name that does not exist is no longer a syntax error; see PRD 04 section 4.2.
+
 ## 5. Parser input/output contract
 **Input:** UTF-8 bytes, canonical relative file path, grammar version, release tier, and host resource limits.  
 **Output:** AST, diagnostics, parser version, grammar version, source spans, and stable node IDs.  
@@ -142,7 +168,7 @@ Exceeding a limit returns `NEXA-RESOURCE-0001` with `data.limit` and `data.confi
 |---|---|
 | `max_source_bytes` | Bytes in the source file. |
 | `max_tokens` | Tokens, excluding comments and end of input. |
-| `max_nesting_depth` | Open blocks, parenthesized expressions, `if` conditions, and call arguments. |
+| `max_nesting_depth` | Open blocks, parenthesized expressions, `if` conditions, call arguments, array elements, indexes, and type arguments. |
 | `max_tree_height` | Height of the syntax tree. A chain such as `a + a + a` is tall without being nested, so this limit is needed in addition to nesting depth. |
 | `max_ast_nodes` | Syntax-tree nodes. |
 | `max_parse_time_ms` | Elapsed time. Off by default: it makes the outcome depend on the machine, while the other limits bound the work deterministically. |
@@ -150,7 +176,7 @@ Exceeding a limit returns `NEXA-RESOURCE-0001` with `data.limit` and `data.confi
 ## 6. Formatter contract
 The formatter operates only on syntactically valid source of a supported grammar version. It must preserve all comments in order: a comment on the same line as a preceding token stays attached to that token; any other comment attaches to the next token, or to the end of the file. It must preserve AST meaning, and be idempotent. Formatting invalid or unsupported syntax returns a structured result without writing a partial replacement.
 
-### 6.1 Canonical style for grammar v0.1
+### 6.1 Canonical style
 The formatter changes only the whitespace between tokens and at the end of comments. It never adds, removes, or rewrites a token, so redundant parentheses and identifier spelling are kept.
 
 - Lines end with LF, indentation is two spaces per block, and the file ends with one newline.
@@ -160,6 +186,9 @@ The formatter changes only the whitespace between tokens and at the end of comme
 - Binary operators, `->`, and `=` have a space on both sides; `,` and `:` have one after; unary `-`, `.`, `..`, and the inside of parentheses have none.
 - Between statements, `use` declarations, and comments, one blank line is kept where the source has one or more. Blank lines at the start or end of a block are removed.
 - A comment that interrupts a statement moves the rest of it to a continuation line, indented one level further; `else` is not indented further.
+- An `if` without `else` always spans several lines, unless its block is empty.
+- Indexes, slices, and type arguments have no spaces inside their brackets or before them.
+- An array with a trailing comma has its brackets on separate lines. Its elements start a new line where the source does, so rows of data stay rows. Without a trailing comma, the array stays on one line.
 - Long lines are not wrapped.
 
 ## 7. Parser conformance

@@ -232,7 +232,12 @@ fn line_breaks_in_the_source_do_not_matter() {
 #[test]
 fn every_parsable_corpus_file_can_be_formatted() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let mut folders = vec![root.join("test-vectors/mvp"), root.join("examples/mvp")];
+    let folders = [
+        "test-vectors/mvp",
+        "test-vectors/preview1/arrays",
+        "examples/mvp",
+    ];
+    let mut folders: Vec<_> = folders.iter().map(|f| root.join(f)).collect();
     let (mut formatted, mut refused) = (0, 0);
     while let Some(folder) = folders.pop() {
         for entry in std::fs::read_dir(folder).unwrap() {
@@ -251,7 +256,7 @@ fn every_parsable_corpus_file_can_be_formatted() {
         }
     }
     // The duplicate function is in neither group: parsing rejects it, formatting does not.
-    assert_eq!((formatted, refused), (38, 8));
+    assert_eq!((formatted, refused), (50, 6));
 }
 
 #[test]

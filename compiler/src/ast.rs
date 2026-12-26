@@ -1,4 +1,4 @@
-//! Syntax tree for grammar v0.1.
+//! Syntax tree for grammar v0.2.
 //!
 //! Expressions and blocks are boxed so that recursive passes keep small stack frames.
 
@@ -8,7 +8,7 @@ use crate::diagnostic::Span;
 use crate::json;
 
 /// Version of `schemas/ast.schema.json` that [`Module::to_json`] follows.
-pub const SCHEMA_VERSION: &str = "0.1";
+pub const SCHEMA_VERSION: &str = "0.2";
 
 /// Identity and position of a node. IDs are assigned in parse order, so the same
 /// source and grammar version always produce the same IDs.
@@ -25,30 +25,12 @@ pub struct Name<'a> {
     pub span: Span,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Type {
-    Bool,
-    I64,
-    F64,
-    String,
-    Unit,
-}
-
-impl Type {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Type::Bool => "Bool",
-            Type::I64 => "I64",
-            Type::F64 => "F64",
-            Type::String => "String",
-            Type::Unit => "Unit",
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TypeName {
-    pub kind: Type,
+/// A type as written. Whether it exists is the checker's concern.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TypeName<'a> {
+    pub name: Name<'a>,
+    pub arguments: Vec<TypeName<'a>>,
+    /// Covers the arguments and their brackets.
     pub span: Span,
 }
 
@@ -79,7 +61,7 @@ pub struct Function<'a> {
     pub node: Node,
     pub name: Name<'a>,
     pub parameters: Vec<Parameter<'a>>,
-    pub return_type: TypeName,
+    pub return_type: TypeName<'a>,
     pub body: Box<Block<'a>>,
 }
 
@@ -87,7 +69,7 @@ pub struct Function<'a> {
 pub struct Parameter<'a> {
     pub node: Node,
     pub name: Name<'a>,
-    pub type_name: TypeName,
+    pub type_name: TypeName<'a>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -107,10 +89,19 @@ pub struct Statement<'a> {
 #[derive(Clone, Debug, PartialEq)]
 pub enum StatementKind<'a> {
     Let {
+        /// Declared with `var`, so later statements may change it.
+        mutable: bool,
         name: Name<'a>,
-        annotation: Option<TypeName>,
+        annotation: Option<TypeName<'a>>,
         value: Box<Expr<'a>>,
     },
+    /// The target is a name, or an index into a name.
+    Assign {
+        target: Box<Expr<'a>>,
+        value: Box<Expr<'a>>,
+    },
+    /// An `if` without `else`.
+    If(Box<Expr<'a>>, Box<Block<'a>>),
     Return(Option<Box<Expr<'a>>>),
     For {
         variable: Name<'a>,
@@ -118,6 +109,13 @@ pub enum StatementKind<'a> {
         end: Box<Expr<'a>>,
         body: Box<Block<'a>>,
     },
+    ForEach {
+        variable: Name<'a>,
+        array: Box<Expr<'a>>,
+        body: Box<Block<'a>>,
+    },
+    /// An expression that ends in a block and has no semicolon.
+    BlockExpression(Box<Expr<'a>>),
     Expression(Box<Expr<'a>>),
 }
 
@@ -141,6 +139,17 @@ pub enum ExprKind<'a> {
     Unary(&'a str, Box<Expr<'a>>),
     Binary(&'a str, Box<Expr<'a>>, Box<Expr<'a>>),
     If(Box<Expr<'a>>, Box<Block<'a>>, Box<Block<'a>>),
+    Array {
+        elements: Vec<Expr<'a>>,
+        /// Only the formatter uses this.
+        trailing_comma: bool,
+    },
+    Index(Box<Expr<'a>>, Box<Expr<'a>>),
+    Slice {
+        array: Box<Expr<'a>>,
+        start: Box<Expr<'a>>,
+        end: Box<Expr<'a>>,
+    },
 }
 
 impl Module<'_> {
@@ -201,10 +210,11 @@ fn path(out: &mut String, parts: &[Name]) {
 }
 
 fn type_name(out: &mut String, t: &TypeName) {
-    json::push(
-        out,
-        format_args!("{{\"name\":\"{}\",\"span\":", t.kind.as_str()),
-    );
+    out.push_str("{\"name\":");
+    json::string(out, &t.name.text);
+    out.push_str(",\"arguments\":");
+    json::array(out, &t.arguments, type_name);
+    out.push_str(",\"span\":");
     span(out, t.span);
     out.push('}');
 }
@@ -241,17 +251,32 @@ fn block(out: &mut String, b: &Block) {
 fn statement(out: &mut String, s: &Statement) {
     match &s.kind {
         StatementKind::Let {
+            mutable,
             name: bound,
             annotation,
             value,
         } => {
-            open(out, "Let", s.node);
+            open(out, if *mutable { "Var" } else { "Let" }, s.node);
             out.push_str(",\"name\":");
             name(out, bound);
             out.push_str(",\"annotation\":");
             optional(out, annotation.as_ref(), type_name);
             out.push_str(",\"value\":");
             expression(out, value);
+        }
+        StatementKind::Assign { target, value } => {
+            open(out, "Assign", s.node);
+            out.push_str(",\"target\":");
+            expression(out, target);
+            out.push_str(",\"value\":");
+            expression(out, value);
+        }
+        StatementKind::If(condition, then_block) => {
+            open(out, "IfStatement", s.node);
+            out.push_str(",\"condition\":");
+            expression(out, condition);
+            out.push_str(",\"then\":");
+            block(out, then_block);
         }
         StatementKind::Return(value) => {
             open(out, "Return", s.node);
@@ -273,6 +298,24 @@ fn statement(out: &mut String, s: &Statement) {
             expression(out, end);
             out.push_str(",\"body\":");
             block(out, body);
+        }
+        StatementKind::ForEach {
+            variable,
+            array,
+            body,
+        } => {
+            open(out, "ForEach", s.node);
+            out.push_str(",\"variable\":");
+            name(out, variable);
+            out.push_str(",\"array\":");
+            expression(out, array);
+            out.push_str(",\"body\":");
+            block(out, body);
+        }
+        StatementKind::BlockExpression(value) => {
+            open(out, "BlockStatement", s.node);
+            out.push_str(",\"value\":");
+            expression(out, value);
         }
         StatementKind::Expression(value) => {
             open(out, "ExpressionStatement", s.node);
@@ -332,6 +375,27 @@ fn expression(out: &mut String, e: &Expr) {
             block(out, then_block);
             out.push_str(",\"else\":");
             block(out, else_block);
+        }
+        ExprKind::Array { elements, .. } => {
+            open(out, "Array", e.node);
+            out.push_str(",\"elements\":");
+            json::array(out, elements, expression);
+        }
+        ExprKind::Index(array, index) => {
+            open(out, "Index", e.node);
+            out.push_str(",\"array\":");
+            expression(out, array);
+            out.push_str(",\"index\":");
+            expression(out, index);
+        }
+        ExprKind::Slice { array, start, end } => {
+            open(out, "Slice", e.node);
+            out.push_str(",\"array\":");
+            expression(out, array);
+            out.push_str(",\"start\":");
+            expression(out, start);
+            out.push_str(",\"end\":");
+            expression(out, end);
         }
     }
     out.push('}');

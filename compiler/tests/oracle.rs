@@ -258,7 +258,7 @@ impl Writer {
         match &mut e.term {
             Term::Constant(Int(value)) if *value < 0 => self.0 += &format!("({value})"),
             Term::Constant(Int(value)) => self.0 += &value.to_string(),
-            // `{:.1}` writes every digit, as grammar v0.1 has no exponents.
+            // `{:.1}` writes every digit, as the grammar has no exponents.
             Term::Constant(Float(value)) if value.fract() == 0.0 => {
                 self.0 += &format!("{value:.1}");
             }

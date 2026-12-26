@@ -1,0 +1,13 @@
+module preview.value_semantics;
+
+fn without_first(x: Array<I64>) -> Array<I64> {
+  var y = x;
+  y[0] = 0;
+  y
+}
+
+fn main() -> I64 {
+  let x = [7, 1, 1];
+  let y = without_first(x);
+  x[0] * 10 + sum(y)
+}

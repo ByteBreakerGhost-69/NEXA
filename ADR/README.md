@@ -21,6 +21,6 @@ Do not use superseded legacy IDs from `ID_MIGRATION_MAP_v4.1.md` in new decision
 | 013 | Linear-algebra library | Deferred; BLAS/LAPACK as direction | Before M4 |
 | 014 | Type and scope rules of the MVP | Strict rules | — |
 | 015 | Terminal library for the interactive session | `crossterm`, in the command only | — |
-| 016 | M3 language | Proposed: index from 0, `var`, strict arrays, explicit missing | — |
+| 016 | M3 language | Index from 0, `var`, strict arrays, explicit missing | — |
 
 Each ADR states whether it is proposed or accepted. Accepting a deferral accepts the delay and its due date, not a technology.

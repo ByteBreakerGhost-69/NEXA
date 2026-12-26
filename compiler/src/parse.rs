@@ -1,4 +1,4 @@
-//! Recursive-descent parser for grammar v0.1 (ADR-002).
+//! Recursive-descent parser for grammar v0.2 (ADR-002).
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -8,7 +8,7 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::ast::{
     Block, Expr, ExprKind, Function, Import, Item, Module, Name, Node, Parameter, Statement,
-    StatementKind, Type, TypeName,
+    StatementKind, TypeName,
 };
 use crate::diagnostic::{Code, Diagnostic, ExceededLimit, Location, Span, Stage, shorten};
 use crate::lex::{Kind, Lexer, Token};
@@ -95,6 +95,25 @@ struct Parser<'a> {
     tokens: usize,
     nodes: usize,
     depth: usize,
+}
+
+/// What [`Parser::other_statement`] found.
+enum Other<'a> {
+    Statement(StatementKind<'a>, usize),
+    Tail(Box<Expr<'a>>),
+}
+
+/// Whether `=` may follow: a name or an index into a name, without parentheses.
+fn is_target(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Name(name) => name.span == e.node.span,
+        ExprKind::Index(array, _) => {
+            // Parentheses around the whole expression move its start.
+            let start = e.node.span.start == array.node.span.start;
+            start && matches!(&array.kind, ExprKind::Name(n) if n.span == array.node.span)
+        }
+        _ => false,
+    }
 }
 
 const COMPARISON: u8 = 3;
@@ -205,6 +224,11 @@ impl<'a> Parser<'a> {
                 .height
                 .max(then_block.height)
                 .max(else_block.height),
+            ExprKind::Array { elements, .. } => {
+                elements.iter().map(|e| e.height).max().unwrap_or(0)
+            }
+            ExprKind::Index(array, index) => array.height.max(index.height),
+            ExprKind::Slice { array, start, end } => array.height.max(start.height).max(end.height),
         };
         let node = self.node(start)?;
         self.check_height(height, node.span)?;
@@ -240,13 +264,56 @@ impl<'a> Parser<'a> {
         Ok(parts)
     }
 
-    fn type_name(&mut self) -> Result<TypeName> {
-        const TYPES: [Type; 5] = [Type::Bool, Type::I64, Type::F64, Type::String, Type::Unit];
-        let Some(kind) = TYPES.into_iter().find(|t| self.at(t.as_str())) else {
+    fn type_name(&mut self) -> Result<TypeName<'a>> {
+        const FIXED: [&str; 5] = ["Bool", "I64", "F64", "String", "Unit"];
+        if FIXED.iter().any(|t| self.at(t)) {
+            let Token { text, span, .. } = self.advance()?;
+            let text = Cow::Borrowed(text);
+            return Ok(TypeName {
+                name: Name { text, span },
+                arguments: Vec::new(),
+                span,
+            });
+        }
+        if self.current.kind != Kind::Identifier {
             return self.fail("type name");
-        };
-        let span = self.advance()?.span;
-        Ok(TypeName { kind, span })
+        }
+        let name = self.name()?;
+        let mut arguments = Vec::new();
+        if self.accept("<")? {
+            arguments = self.nested(|p| {
+                let mut arguments = vec![p.type_name()?];
+                while p.accept(",")? {
+                    arguments.push(p.type_name()?);
+                }
+                Ok(arguments)
+            })?;
+            self.close_type()?;
+        }
+        let start = name.span.start;
+        Ok(TypeName {
+            name,
+            arguments,
+            span: Span {
+                start,
+                end: self.last_end,
+            },
+        })
+    }
+
+    /// Takes the `>` after type arguments. The lexer reads `>=` as one symbol, as in
+    /// `Array<F64>= x`, so its first half is taken here.
+    fn close_type(&mut self) -> Result<()> {
+        if !self.at(">=") {
+            if !self.at(">") {
+                return self.fail("',' or '>'");
+            }
+            return self.advance().map(drop);
+        }
+        self.current.text = &self.current.text[1..];
+        self.current.span.start += 1;
+        self.last_end = self.current.span.start;
+        Ok(())
     }
 
     fn module(mut self) -> Result<Module<'a>> {
@@ -335,24 +402,21 @@ impl<'a> Parser<'a> {
         let (mut statements, mut tail, mut height) = (Vec::new(), None, 0);
         while !self.at("}") {
             let start = self.current.span.start;
-            let (kind, statement_height) = if self.at("let") {
+            let (kind, statement_height) = if self.at("let") || self.at("var") {
                 self.let_statement()?
             } else if self.at("return") {
                 self.return_statement()?
             } else if self.at("for") {
                 self.for_statement()?
             } else {
-                let value = self.expression(1)?;
-                height = height.max(value.height);
-                if self.at("}") {
-                    tail = Some(value);
-                    break;
+                match self.other_statement()? {
+                    Other::Statement(kind, height) => (kind, height),
+                    Other::Tail(value) => {
+                        height = height.max(value.height);
+                        tail = Some(value);
+                        break;
+                    }
                 }
-                if !self.at(";") {
-                    return self.fail("';' or '}'");
-                }
-                self.advance()?;
-                (StatementKind::Expression(value), 0)
             };
             height = height.max(statement_height);
             let node = self.node(start)?;
@@ -367,8 +431,76 @@ impl<'a> Parser<'a> {
         }))
     }
 
+    /// Parses what starts with an expression: a block's tail, an assignment, an
+    /// `if`, or an expression with a semicolon.
+    fn other_statement(&mut self) -> Result<Other<'a>> {
+        let value = if self.at("if") {
+            let value = match self.if_statement()? {
+                Other::Tail(value) => value,
+                statement => return Ok(statement),
+            };
+            // Without a token that continues it, `if ... else ...` is complete.
+            let continues = self.current.kind == Kind::End
+                || self.current.kind == Kind::Fixed
+                    && (["}", ";", "["].contains(&self.current.text)
+                        || precedence(self.current.text).is_some());
+            if !continues {
+                let height = value.height;
+                return Ok(Other::Statement(
+                    StatementKind::BlockExpression(value),
+                    height,
+                ));
+            }
+            let value = self.postfix(value)?;
+            self.operators(value, 1)?
+        } else {
+            self.expression(1)?
+        };
+        if self.at("}") {
+            return Ok(Other::Tail(value));
+        }
+        if self.at("=") && is_target(&value) {
+            return self.assignment(value);
+        }
+        if !self.at(";") {
+            return self.fail("';' or '}'");
+        }
+        self.advance()?;
+        let height = value.height;
+        Ok(Other::Statement(StatementKind::Expression(value), height))
+    }
+
+    fn assignment(&mut self, target: Box<Expr<'a>>) -> Result<Other<'a>> {
+        self.take("=")?;
+        let value = self.expression(1)?;
+        self.take(";")?;
+        let height = target.height.max(value.height);
+        Ok(Other::Statement(
+            StatementKind::Assign { target, value },
+            height,
+        ))
+    }
+
+    /// Returns a tail for an `if` with `else`, which is an expression.
+    fn if_statement(&mut self) -> Result<Other<'a>> {
+        let keyword = self.take("if")?;
+        let condition = self.nested(|p| p.expression(1))?;
+        let then_block = self.block()?;
+        if self.accept("else")? {
+            let else_block = self.block()?;
+            let kind = ExprKind::If(condition, then_block, else_block);
+            return Ok(Other::Tail(self.expr(keyword.span.start, kind)?));
+        }
+        let height = condition.height.max(then_block.height + 1);
+        self.check_height(height, keyword.span)?;
+        Ok(Other::Statement(
+            StatementKind::If(condition, then_block),
+            height,
+        ))
+    }
+
     fn let_statement(&mut self) -> Result<(StatementKind<'a>, usize)> {
-        self.take("let")?;
+        let mutable = self.advance()?.text == "var";
         let name = self.name()?;
         let annotation = match self.accept(":")? {
             true => Some(self.type_name()?),
@@ -379,6 +511,7 @@ impl<'a> Parser<'a> {
         self.take(";")?;
         let height = value.height;
         let kind = StatementKind::Let {
+            mutable,
             name,
             annotation,
             value,
@@ -402,23 +535,41 @@ impl<'a> Parser<'a> {
         let variable = self.name()?;
         self.take("in")?;
         let start = self.expression(1)?;
-        self.take("..")?;
-        let end = self.expression(1)?;
+        let end = match self.accept("..")? {
+            true => Some(self.expression(1)?),
+            false => None,
+        };
+        if !self.at("{") {
+            let range = end.is_none() && self.current.kind != Kind::End;
+            return self.fail(if range { "'..' or '{'" } else { "'{'" });
+        }
         let body = self.block()?;
-        let height = start.height.max(end.height).max(body.height + 1);
+        let bounds = start.height.max(end.as_ref().map_or(0, |e| e.height));
+        let height = bounds.max(body.height + 1);
         self.check_height(height, keyword.span)?;
-        let kind = StatementKind::For {
-            variable,
-            start,
-            end,
-            body,
+        let kind = match end {
+            Some(end) => StatementKind::For {
+                variable,
+                start,
+                end,
+                body,
+            },
+            None => StatementKind::ForEach {
+                variable,
+                array: start,
+                body,
+            },
         };
         Ok((kind, height))
     }
 
-    /// Precedence climbing over the five binary levels of grammar v0.1.
     fn expression(&mut self, minimum: u8) -> Result<Box<Expr<'a>>> {
-        let mut left = self.unary()?;
+        let left = self.unary()?;
+        self.operators(left, minimum)
+    }
+
+    /// Precedence climbing over the five binary levels, from a complete left operand.
+    fn operators(&mut self, mut left: Box<Expr<'a>>, minimum: u8) -> Result<Box<Expr<'a>>> {
         let mut after_comparison = false;
         while self.current.kind == Kind::Fixed {
             let Some(level) = precedence(self.current.text).filter(|l| *l >= minimum) else {
@@ -439,12 +590,41 @@ impl<'a> Parser<'a> {
 
     fn unary(&mut self) -> Result<Box<Expr<'a>>> {
         if !self.at("-") && !self.at("not") {
-            return self.primary();
+            let operand = self.primary()?;
+            return self.postfix(operand);
         }
         let operator = self.advance()?;
         let operand = self.primary()?;
+        let operand = self.postfix(operand)?;
         let kind = ExprKind::Unary(operator.text, operand);
         self.expr(operator.span.start, kind)
+    }
+
+    /// Indexes and slices after a complete operand.
+    fn postfix(&mut self, mut operand: Box<Expr<'a>>) -> Result<Box<Expr<'a>>> {
+        while self.at("[") {
+            self.advance()?;
+            let (index, end) = self.nested(|p| {
+                let index = p.expression(1)?;
+                let end = match p.accept("..")? {
+                    true => Some(p.expression(1)?),
+                    false => None,
+                };
+                Ok((index, end))
+            })?;
+            self.take("]")?;
+            let start = operand.node.span.start;
+            let kind = match end {
+                Some(end) => ExprKind::Slice {
+                    array: operand,
+                    start: index,
+                    end,
+                },
+                None => ExprKind::Index(operand, index),
+            };
+            operand = self.expr(start, kind)?;
+        }
+        Ok(operand)
     }
 
     /// The nested forms live in their own functions so that deep nesting does not
@@ -460,6 +640,7 @@ impl<'a> Parser<'a> {
             (Kind::Identifier, _) => return self.name_or_call(),
             (Kind::Fixed, "(") => return self.parenthesized(),
             (Kind::Fixed, "if") => return self.if_expression(),
+            (Kind::Fixed, "[") => return self.array(),
             _ => return self.fail("expression"),
         };
         self.advance()?;
@@ -482,6 +663,24 @@ impl<'a> Parser<'a> {
         let end = self.take(")")?.span.end;
         inner.node.span = Span { start, end };
         Ok(inner)
+    }
+
+    fn array(&mut self) -> Result<Box<Expr<'a>>> {
+        let start = self.take("[")?.span.start;
+        let (mut elements, mut trailing_comma) = (Vec::new(), false);
+        while !self.at("]") {
+            elements.push(*self.nested(|p| p.expression(1))?);
+            trailing_comma = self.accept(",")?;
+            if !trailing_comma && !self.at("]") {
+                return self.fail("',' or ']'");
+            }
+        }
+        self.advance()?;
+        let kind = ExprKind::Array {
+            elements,
+            trailing_comma,
+        };
+        self.expr(start, kind)
     }
 
     fn if_expression(&mut self) -> Result<Box<Expr<'a>>> {

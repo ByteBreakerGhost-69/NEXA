@@ -36,6 +36,14 @@ fn group(e: &Expr) -> String {
         ExprKind::Unary(op, x) => format!("({op} {})", group(x)),
         ExprKind::Binary(op, l, r) => format!("({} {op} {})", group(l), group(r)),
         ExprKind::If(..) => "if".to_string(),
+        ExprKind::Array { elements, .. } => {
+            let elements: Vec<_> = elements.iter().map(group).collect();
+            format!("[{}]", elements.join(", "))
+        }
+        ExprKind::Index(a, i) => format!("({} at {})", group(a), group(i)),
+        ExprKind::Slice { array, start, end } => {
+            format!("({} from {} to {})", group(array), group(start), group(end))
+        }
     }
 }
 
@@ -64,6 +72,16 @@ fn operators_group_by_precedence_and_to_the_left() {
         ),
         ("(a < b) == c", "((a < b) == c)"),
         ("g(a, h(), 1.5) + \"s\"", "(g(a, h(), 1.5) + \"s\")"),
+        ("-a[0] * b", "((- (a at 0)) * b)"),
+        ("a[i + 1][0..n - 1]", "((a at (i + 1)) from 0 to (n - 1))"),
+        ("[a, [], [1,],][0]", "([a, [], [1]] at 0)"),
+        ("g(a)[0] + (a + b)[1]", "((g(a) at 0) + ((a + b) at 1))"),
+        ("if a { } else { }[0] - 1", "((if at 0) - 1)"),
+        // A complete `if` ends the statement unless something continues it.
+        ("if a { } -b", "(- b)"),
+        ("if a { } else { } b", "b"),
+        ("if a { } else { } [1][0] == c", "(((if at 1) at 0) == c)"),
+        ("for a in b { } [1][0]", "([1] at 0)"),
     ] {
         tail_of(&function(source), |_, e| assert_eq!(group(e), expected));
     }
@@ -77,6 +95,8 @@ fn all_declarations_and_statements_parse() {
         let n: F64 = 1_000.2_5; let s = \"q\\\"\\\\\\n\\r\\t // text\";\n\
         for i in 0..a { return i; }\n\
         if b { a } else { -a };\n\
+        var v: Array<Array<I64>>= []; v = []; v[a] = [1,];\n\
+        if b { } for x in v { } if b { } else { }\n\
         if b { 1 } else { 2 }\n}\n";
     let module = parse(source.as_bytes(), &Options::default()).unwrap();
     assert_eq!((module.path.len(), module.items.len()), (3, 4));
@@ -92,13 +112,32 @@ fn all_declarations_and_statements_parse() {
         .statements
         .iter()
         .map(|s| match s.kind {
+            StatementKind::Let { mutable: true, .. } => "var",
             StatementKind::Let { .. } => "let",
+            StatementKind::Assign { .. } => "assign",
+            StatementKind::If(..) => "if",
+            StatementKind::ForEach { .. } => "for each",
+            StatementKind::BlockExpression(_) => "block",
             StatementKind::Return(_) => "return",
             StatementKind::For { .. } => "for",
             StatementKind::Expression(_) => "expression",
         })
         .collect();
-    assert_eq!(kinds, ["let", "let", "for", "expression"]);
+    assert_eq!(
+        kinds,
+        [
+            "let",
+            "let",
+            "for",
+            "expression",
+            "var",
+            "assign",
+            "assign",
+            "if",
+            "for each",
+            "block"
+        ]
+    );
     assert!(matches!(
         f.body.tail.as_ref().unwrap().kind,
         ExprKind::If(..)
@@ -118,9 +157,32 @@ fn malformed_syntax_is_rejected_at_the_right_token() {
         ("let x = 1 x", "x"),
         ("let for = 1; 1", "for"),
         ("let I64 = 1; 1", "I64"),
-        ("if a { 1 }", "}"),
+        ("1 + if a { 1 }", "}"),
+        ("let x = if a { 1 };", ";"),
+        ("if a { 1 } else 2", "2"),
         ("return", "}"),
-        ("for i in 0 { }", "{"),
+        ("for i in 0 ; { }", ";"),
+        ("for i in 0..1..2 { }", ".."),
+        ("a = b = c;", "="),
+        ("a = 1", "}"),
+        ("a + 1 = 2;", "="),
+        ("(a) = 2;", "="),
+        ("(a)[0] = 2;", "="),
+        ("(a[0]) = 2;", "="),
+        ("f(a) = 2;", "="),
+        ("a[0][1] = 2;", "="),
+        ("a[0..1] = b;", "="),
+        ("[1, , 2]", ","),
+        ("[1 2]", "2"),
+        ("[,]", ","),
+        ("a[]", "]"),
+        ("a[1, 2]", ","),
+        ("var a;", ";"),
+        ("var let = 1;", "let"),
+        ("let a: Array<> = 1;", ">"),
+        ("let a: Array<F64 = 1;", "="),
+        ("let a: Array<F64,> = 1;", ">"),
+        ("let a: F64<I64> = 1;", "<"),
         ("()", ")"),
     ] {
         assert_rejected(&function(body), Code::Parse, at);
@@ -149,8 +211,8 @@ fn malformed_tokens_are_rejected_with_their_full_span() {
 #[test]
 fn deferred_words_are_reported_as_unsupported() {
     for word in [
-        "async", "await", "with", "contract", "var", "while", "break", "continue", "type",
-        "record", "enum", "intent",
+        "async", "await", "with", "contract", "while", "break", "continue", "type", "record",
+        "enum", "intent", "match", "Some", "None", "Ok", "Err",
     ] {
         assert_rejected(&function(word), Code::UnsupportedFeature, word);
     }
@@ -302,7 +364,7 @@ fn default_limits_protect_a_small_stack() {
 #[test]
 fn unsupported_grammar_version_has_a_reason_instead_of_a_location() {
     let options = Options {
-        grammar_version: "0.2",
+        grammar_version: "0.1",
         ..Options::default()
     };
     let d = parse(b"module t;", &options).unwrap_err();
@@ -337,7 +399,7 @@ fn tree_serialization_is_exact_and_repeatable() {
         "{\"kind\":\"Module\",\"id\":4,\"span\":[0,30],\
          \"path\":[{\"text\":\"t\",\"span\":[7,8]}],\"items\":[\
          {\"kind\":\"Function\",\"id\":3,\"span\":[10,30],\"name\":{\"text\":\"f\",\"span\":[13,14]},\
-         \"parameters\":[],\"return_type\":{\"name\":\"I64\",\"span\":[20,23]},\
+         \"parameters\":[],\"return_type\":{\"name\":\"I64\",\"arguments\":[],\"span\":[20,23]},\
          \"body\":{\"kind\":\"Block\",\"id\":2,\"span\":[24,30],\"statements\":[],\
          \"tail\":{\"kind\":\"Unary\",\"id\":1,\"span\":[26,28],\"operator\":\"-\",\
          \"operand\":{\"kind\":\"Integer\",\"id\":0,\"span\":[27,28],\"text\":\"1\"}}}}],\
@@ -368,6 +430,16 @@ fn spans_nest() {
                 block(span, t);
                 block(span, e);
             }
+            ExprKind::Array { elements, .. } => elements.iter().for_each(|e| expr(span, e)),
+            ExprKind::Index(a, i) => {
+                expr(span, a);
+                expr(span, i);
+            }
+            ExprKind::Slice { array, start, end } => {
+                expr(span, array);
+                expr(span, start);
+                expr(span, end);
+            }
             _ => {}
         }
     }
@@ -388,13 +460,29 @@ fn spans_nest() {
                     expr(s.node.span, end);
                     block(s.node.span, body);
                 }
-                StatementKind::Expression(value) => expr(s.node.span, value),
+                StatementKind::Assign { target, value } => {
+                    expr(s.node.span, target);
+                    expr(s.node.span, value);
+                }
+                StatementKind::If(condition, then_block) => {
+                    expr(s.node.span, condition);
+                    block(s.node.span, then_block);
+                }
+                StatementKind::ForEach { array, body, .. } => {
+                    expr(s.node.span, array);
+                    block(s.node.span, body);
+                }
+                StatementKind::Expression(value) | StatementKind::BlockExpression(value) => {
+                    expr(s.node.span, value);
+                }
             }
         }
         b.tail.iter().for_each(|t| expr(span, t));
     }
     let source = function(
-        "let é = (1 + 2) * g(-a); for i in (0)..9 { if a { return; } else { a; }; } ((a) + 1)",
+        "let é = (1 + 2) * g(-a); for i in (0)..9 { if a { return; } else { a; }; } \
+         var v = [(a), -1]; v[(a)] = v[0..1][0]; if a { } for x in [a] { } \
+         if a { } else { } ((a) + 1)",
     );
     tail_of(&source, |f, _| block(f.node.span, &f.body));
 }

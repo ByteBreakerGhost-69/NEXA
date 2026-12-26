@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nexa.invalid/schemas/ast-0.1.schema.json",
-  "title": "NEXA Syntax Tree, grammar v0.1",
+  "$id": "https://nexa.invalid/schemas/ast-0.2.schema.json",
+  "title": "NEXA Syntax Tree, grammar v0.2",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -80,21 +80,24 @@
       }
     },
     "type_name": {
+      "description": "A type as written. The span covers the arguments.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "name",
+        "arguments",
         "span"
       ],
       "properties": {
         "name": {
-          "enum": [
-            "Bool",
-            "I64",
-            "F64",
-            "String",
-            "Unit"
-          ]
+          "type": "string",
+          "minLength": 1
+        },
+        "arguments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/type_name"
+          }
         },
         "span": {
           "$ref": "#/$defs/span"
@@ -264,7 +267,10 @@
           ],
           "properties": {
             "kind": {
-              "const": "Let"
+              "enum": [
+                "Let",
+                "Var"
+              ]
             },
             "id": {
               "type": "integer",
@@ -372,6 +378,122 @@
           "properties": {
             "kind": {
               "const": "ExpressionStatement"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "value": {
+              "$ref": "#/$defs/expression"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "target",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Assign"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "target": {
+              "$ref": "#/$defs/expression"
+            },
+            "value": {
+              "$ref": "#/$defs/expression"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "condition",
+            "then"
+          ],
+          "properties": {
+            "kind": {
+              "const": "IfStatement"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "condition": {
+              "$ref": "#/$defs/expression"
+            },
+            "then": {
+              "$ref": "#/$defs/block"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "variable",
+            "array",
+            "body"
+          ],
+          "properties": {
+            "kind": {
+              "const": "ForEach"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "variable": {
+              "$ref": "#/$defs/name"
+            },
+            "array": {
+              "$ref": "#/$defs/expression"
+            },
+            "body": {
+              "$ref": "#/$defs/block"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "const": "BlockStatement"
             },
             "id": {
               "type": "integer",
@@ -659,6 +781,96 @@
             },
             "else": {
               "$ref": "#/$defs/block"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "elements"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Array"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "elements": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expression"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "array",
+            "index"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Index"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "array": {
+              "$ref": "#/$defs/expression"
+            },
+            "index": {
+              "$ref": "#/$defs/expression"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "array",
+            "start",
+            "end"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Slice"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "array": {
+              "$ref": "#/$defs/expression"
+            },
+            "start": {
+              "$ref": "#/$defs/expression"
+            },
+            "end": {
+              "$ref": "#/$defs/expression"
             }
           }
         }

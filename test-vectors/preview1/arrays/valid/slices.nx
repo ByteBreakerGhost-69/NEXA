@@ -1,0 +1,13 @@
+module preview.slices;
+
+fn main() -> I64 {
+  let x = [1, 2, 3, 4, 5];
+  var best = 0;
+  for start in 0..length(x) - 1 {
+    let pair = sum(x[start..start + 2]);
+    if pair > best {
+      best = pair;
+    }
+  }
+  best
+}

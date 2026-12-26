@@ -24,15 +24,20 @@ pub enum Code {
     TypeMismatch,
     LossyConversion,
     LiteralOutOfRange,
+    UndeterminedType,
+    ImmutableAssignment,
     UnsupportedFeature,
     ResourceLimit,
     ArithmeticOverflow,
     DivisionByZero,
+    IndexOutOfRange,
+    ShapeMismatch,
+    ValueOutOfRange,
     Internal,
 }
 
 impl Code {
-    pub const ALL: [Code; 12] = [
+    pub const ALL: [Code; 17] = [
         Code::InvalidToken,
         Code::Parse,
         Code::DuplicateDeclaration,
@@ -40,10 +45,15 @@ impl Code {
         Code::TypeMismatch,
         Code::LossyConversion,
         Code::LiteralOutOfRange,
+        Code::UndeterminedType,
+        Code::ImmutableAssignment,
         Code::UnsupportedFeature,
         Code::ResourceLimit,
         Code::ArithmeticOverflow,
         Code::DivisionByZero,
+        Code::IndexOutOfRange,
+        Code::ShapeMismatch,
+        Code::ValueOutOfRange,
         Code::Internal,
     ];
 
@@ -56,10 +66,15 @@ impl Code {
             Code::TypeMismatch => "NEXA-TYPE-0001",
             Code::LossyConversion => "NEXA-TYPE-0002",
             Code::LiteralOutOfRange => "NEXA-TYPE-0005",
+            Code::UndeterminedType => "NEXA-TYPE-0006",
+            Code::ImmutableAssignment => "NEXA-BIND-0001",
             Code::UnsupportedFeature => "NEXA-FEATURE-0001",
             Code::ResourceLimit => "NEXA-RESOURCE-0001",
             Code::ArithmeticOverflow => "NEXA-ARITH-0001",
             Code::DivisionByZero => "NEXA-ARITH-0002",
+            Code::IndexOutOfRange => "NEXA-INDEX-0001",
+            Code::ShapeMismatch => "NEXA-SHAPE-0001",
+            Code::ValueOutOfRange => "NEXA-RANGE-0001",
             Code::Internal => "NEXA-INTERNAL-0001",
         }
     }

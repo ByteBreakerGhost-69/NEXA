@@ -1,9 +1,10 @@
-//! NEXA compiler front end and reference interpreter for grammar v0.1 (PRD 02).
+//! NEXA compiler front end and reference interpreter for grammar v0.2 (PRD 02).
 //!
 //! Everything here is local and deterministic: no model, network, or file access.
 
 use std::sync::atomic::AtomicBool;
 
+mod array;
 pub mod ast;
 mod check;
 pub mod diagnostic;
@@ -12,10 +13,12 @@ mod format;
 pub mod hir;
 mod interpret;
 mod json;
+mod last_use;
 mod lex;
 mod parse;
 mod report;
 
+pub use array::Array;
 pub use check::check;
 pub use diagnostic::{Code, Diagnostic, Location, Span, Stage};
 pub use execute::execute;
@@ -25,7 +28,7 @@ pub use json::string as write_json_string;
 pub use parse::parse;
 pub use report::{printable, render};
 
-pub const GRAMMAR_VERSION: &str = "0.1";
+pub const GRAMMAR_VERSION: &str = "0.2";
 pub const PARSER_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Host-configured resource limits (PRD 02 section 5.2).
@@ -62,6 +65,8 @@ pub struct RunLimits {
     pub max_call_depth: u64,
     pub max_evaluation_depth: u64,
     pub max_variables: u64,
+    /// Bounds the memory of all arrays that exist at the same time.
+    pub max_array_bytes: u64,
 }
 
 impl Default for RunLimits {
@@ -72,6 +77,7 @@ impl Default for RunLimits {
             max_call_depth: 10_000,
             max_evaluation_depth: 100_000,
             max_variables: 10_000_000,
+            max_array_bytes: 1 << 30,
         }
     }
 }

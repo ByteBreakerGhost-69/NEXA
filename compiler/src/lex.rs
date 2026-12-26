@@ -6,17 +6,17 @@ use unicode_ident::{is_xid_continue, is_xid_start};
 use crate::diagnostic::{Code, Diagnostic, Span, Stage};
 
 const FIXED_WORDS: &[&str] = &[
-    "module", "use", "as", "fn", "let", "return", "for", "in", "if", "else", "and", "or", "not",
-    "true", "false", "Bool", "I64", "F64", "String", "Unit",
+    "module", "use", "as", "fn", "let", "var", "return", "for", "in", "if", "else", "and", "or",
+    "not", "true", "false", "Bool", "I64", "F64", "String", "Unit",
 ];
 const DEFERRED_WORDS: &[&str] = &[
-    "async", "await", "with", "contract", "var", "while", "break", "continue", "type", "record",
-    "enum", "intent",
+    "async", "await", "with", "contract", "while", "break", "continue", "type", "record", "enum",
+    "intent", "match", "Some", "None", "Ok", "Err",
 ];
 // Two-character symbols come first, so the first match is the longest match.
 const SYMBOLS: &[&str] = &[
-    "->", "..", "==", "!=", "<=", ">=", "(", ")", "{", "}", ":", ";", ",", ".", "=", "<", ">", "+",
-    "-", "*", "/", "%",
+    "->", "..", "==", "!=", "<=", ">=", "(", ")", "{", "}", "[", "]", ":", ";", ",", ".", "=", "<",
+    ">", "+", "-", "*", "/", "%",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -127,7 +127,7 @@ impl<'a> Lexer<'a> {
         self.skip_while(is_xid_continue);
         let mut token = self.token(Kind::Identifier, start);
         if DEFERRED_WORDS.contains(&token.text) {
-            let message = format!("'{}' is not available in the MVP", token.text);
+            let message = format!("'{}' is not available yet", token.text);
             let code = Code::UnsupportedFeature;
             return Err(Diagnostic::new(code, Stage::Lex, message, token.span).into());
         }
