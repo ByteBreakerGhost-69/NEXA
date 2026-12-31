@@ -14,7 +14,7 @@ Run this from the repository root, and again after a change to the compiler.
 
 ```
 nexa                                    start an interactive session
-nexa run examples/mvp/arithmetic.nx     print the value of main
+nexa run examples/preview1/consumption.nx   print the value of main
 nexa check examples/mvp/arithmetic.nx   look for errors without running
 nexa fmt program.nx                     rewrite the file in the standard style
 nexa help                               options and exit codes

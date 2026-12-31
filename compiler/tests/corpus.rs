@@ -36,6 +36,7 @@ fn vectors() -> Vec<(String, String, Vec<u8>)> {
             "test-vectors/preview1/shapes/",
             "test-vectors/preview1/numeric/",
             "examples/mvp/",
+            "examples/preview1/",
         ];
         if parts.iter().any(|p| input.starts_with(p)) && input.ends_with(".nx") {
             let source = std::fs::read(root().join(input)).unwrap();
@@ -104,7 +105,7 @@ fn is_result(value: &Value, expected: &str) -> bool {
         Value::I64(value) => value.to_string() == expected,
         Value::F64(value) => format!("{value:?}") == expected,
         Value::String(value) => **value == *expected,
-        _ => false,
+        value => value.show(&value.ty(), usize::MAX) == expected,
     }
 }
 
@@ -144,7 +145,7 @@ fn every_source_vector_has_its_expected_outcome() {
     println!("completed {completed}, rejected {rejected}, failed {failed}");
     assert_eq!(
         (completed, rejected, failed),
-        (39, 32, 14),
+        (40, 32, 14),
         "corpus changed"
     );
 }

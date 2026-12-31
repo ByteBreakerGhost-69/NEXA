@@ -62,10 +62,10 @@
     "SHOULD": 13,
     "COULD": 9
   },
-  "registered_test_vector_count": 107,
+  "registered_test_vector_count": 108,
   "schema_count": 11,
   "markdown_document_count": 83,
-  "content_file_count_excluding_manifest_and_checksums": 361,
+  "content_file_count_excluding_manifest_and_checksums": 363,
   "content_files_excluding_manifest_and_checksums": [
     ".gitattributes",
     ".gitignore",
@@ -153,6 +153,7 @@
     "design/grammar_check.py",
     "examples/mvp/arithmetic.nx",
     "examples/mvp/clamp.nx",
+    "examples/preview1/consumption.nx",
     "examples/preview2/intent_forecast.draft.nx",
     "schemas/agent-request.schema.json",
     "schemas/ast.schema.json",
@@ -286,6 +287,7 @@
     "test-vectors/expected/P1-CONTRACT-VALID-001.expected.json",
     "test-vectors/expected/P1-CURRENCY-INVALID-001.expected.json",
     "test-vectors/expected/P1-CURRENCY-VALID-001.expected.json",
+    "test-vectors/expected/P1-EXAMPLE-001.expected.json",
     "test-vectors/expected/P1-MISSING-INVALID-001.expected.json",
     "test-vectors/expected/P1-MISSING-VALID-001.expected.json",
     "test-vectors/expected/P1-MISSING-VALID-002.expected.json",

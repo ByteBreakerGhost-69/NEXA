@@ -120,7 +120,7 @@ See the due dates in `ADR/README.md`.
 - `abs`, `round`, `floor`, `ceiling`, `sqrt`, `exp`, `log`, `power`, `to_i64`, `is_nan`, `transpose`, `least_squares`, and `inverse` (PRD 03 section 3.8). `to_f64` works on arrays, and `multiply` takes an array as its second operand.
 - `NUMERIC_FUNCTIONS.json` with its schema, and `tools/numeric_check.py`, which compares the functions with exact arithmetic (NUM-004).
 - The numeric mode in the typed program and in command output (NUM-002, IR-003). Schemas: `hir` 0.6 and `cli-output` 0.2.
-- Five Preview 1 vectors.
+- Six Preview 1 vectors, one of them `examples/preview1/consumption.nx`, a regression with missing values.
 
 ## Known issues not addressed
 `schemas/ir-envelope.schema.json` still lists HIR as a level, but cannot hold literal values or symbols. HIR uses its own schema; the envelope is to be revised for MIR in M6. M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `NUM-006` is scheduled at M12.

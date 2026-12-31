@@ -584,6 +584,16 @@
       "evidence_kind": "PARSE_TESTED"
     },
     {
+      "vector_id": "P1-EXAMPLE-001",
+      "input": "examples/preview1/consumption.nx",
+      "expected": "test-vectors/expected/P1-EXAMPLE-001.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
       "vector_id": "SCHEMA-INTENT-INVALID-001",
       "input": "test-vectors/schema-invalid/intent_missing_approval_dependencies.intent.json",
       "expected": "test-vectors/expected/SCHEMA-INTENT-INVALID-001.expected.json",

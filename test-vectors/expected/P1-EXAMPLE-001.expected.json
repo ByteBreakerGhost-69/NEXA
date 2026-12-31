@@ -1,0 +1,13 @@
+{
+  "vector_id": "P1-EXAMPLE-001",
+  "input": "examples/preview1/consumption.nx",
+  "tier": "PREVIEW_1",
+  "category": "execution",
+  "expected_outcome": "ACCEPT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "program_result": "Ok(Fit(intercept = 1.8722, slope = 0.7217, r_squared = 0.9991))",
+    "artifact_emitted": true
+  },
+  "oracle_note": "The numbers were computed separately with NumPy. Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

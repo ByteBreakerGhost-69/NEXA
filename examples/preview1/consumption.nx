@@ -1,0 +1,54 @@
+module examples.consumption;
+
+// How much of an extra unit of income is spent? The numbers are invented.
+record Fit { intercept: F64, slope: F64, r_squared: F64 }
+
+enum Problem { TooFewObservations(I64), NoVariation }
+
+fn mean(x: Array<F64>) -> F64 {
+  sum(x) / to_f64(length(x))
+}
+
+// Keeps the observations in which both values are known.
+fn complete(x: Array<Option<F64>>, y: Array<Option<F64>>) -> Array<Array<F64>> {
+  var known_x: Array<F64> = [];
+  var known_y: Array<F64> = [];
+  for i in 0..length(x) {
+    match x[i] {
+      Some(a) => match y[i] {
+        Some(b) => {
+          known_x = push(known_x, a);
+          known_y = push(known_y, b);
+        },
+        None => {},
+      },
+      None => {},
+    }
+  }
+  [known_x, known_y]
+}
+
+fn fit(x: Array<F64>, y: Array<F64>) -> Result<Fit, Problem> {
+  let n = length(x);
+  if n < 3 {
+    return Err(Problem.TooFewObservations(n));
+  }
+  let design = Matrix(columns = [repeat(1.0, n), x]);
+  match least_squares(design, y) {
+    Some(b) => {
+      let residual = y - multiply(design, b);
+      let total = y - mean(y);
+      let r_squared = 1.0 - sum(residual * residual) / sum(total * total);
+      Ok(Fit(intercept = b[0], slope = b[1], r_squared = r_squared))
+    },
+    None => Err(Problem.NoVariation),
+  }
+}
+
+fn main() -> Result<Fit, Problem> {
+  let income = [Some(10.0), Some(12.0), None, Some(15.0), Some(18.0), Some(20.0), Some(25.0)];
+  let spending = [Some(9.1), Some(10.4), Some(11.0), Some(12.9), Some(14.8), None, Some(19.9)];
+  let data = complete(income, spending);
+  let result = fit(data[0], data[1])?;
+  Ok(Fit(intercept = round(result.intercept * 10000.0) / 10000.0, slope = round(result.slope * 10000.0) / 10000.0, r_squared = round(result.r_squared * 10000.0) / 10000.0))
+}
