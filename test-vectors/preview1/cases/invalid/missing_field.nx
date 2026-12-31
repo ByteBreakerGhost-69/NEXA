@@ -1,0 +1,7 @@
+module preview.missing_field;
+
+record Country { name: String, gdp: F64 }
+
+fn main() -> F64 {
+  Country(name = "A").gdp
+}

@@ -5,8 +5,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::bits::Bits;
 use crate::hir::{Arithmetic, Type};
-use crate::interpret::Value;
+use crate::value::{Value, spend};
 
 /// Counted for each buffer in addition to its elements, so that many small arrays
 /// are not free.
@@ -34,7 +35,10 @@ impl Failure {
 
 type Result<T> = std::result::Result<T, Failure>;
 
-/// Counts the bytes of all buffers in use. The count follows from lengths and
+/// Counted for each record or case in addition to its values.
+const COMPOSITE_BYTES: u64 = 64;
+
+/// Counts the bytes of all arrays, records, and cases in use. The count follows from lengths and
 /// element types, never from what the system allocates.
 #[derive(Debug)]
 pub(crate) struct Memory {
@@ -56,20 +60,26 @@ impl Memory {
     }
 
     fn reserve(&self, ty: &Type, length: usize) -> Result<Charge> {
+        self.charge(buffer_bytes(ty, length).ok_or(Failure::Memory)?)
+    }
+
+    pub fn composite(&self, values: usize) -> Result<Charge> {
+        self.charge(COMPOSITE_BYTES + VALUE_BYTES * values as u64)
+    }
+
+    fn charge(&self, bytes: u64) -> Result<Charge> {
         let mut charge = Charge {
             used: self.used.clone(),
             bytes: 0,
         };
-        let elements = (length as u64).checked_mul(element_bytes(ty));
-        let bytes = elements.and_then(|b| b.checked_add(BUFFER_BYTES));
-        charge.grow(bytes.ok_or(Failure::Memory)?, self)?;
+        charge.grow(bytes, self)?;
         Ok(charge)
     }
 }
 
-/// The bytes that one buffer counts for, until it is dropped.
+/// The bytes that one buffer or composite counts for, until it is dropped.
 #[derive(Debug)]
-struct Charge {
+pub(crate) struct Charge {
     used: Arc<AtomicU64>,
     bytes: u64,
 }
@@ -86,9 +96,21 @@ impl Charge {
         Ok(())
     }
 
-    fn shrink(&mut self, bytes: u64) {
-        self.used.fetch_sub(bytes, Ordering::Relaxed);
-        self.bytes -= bytes;
+    fn resize(&mut self, bytes: u64, memory: &Memory) -> Result<()> {
+        if let Some(more) = bytes.checked_sub(self.bytes) {
+            return self.grow(more, memory);
+        }
+        self.used.fetch_sub(self.bytes - bytes, Ordering::Relaxed);
+        self.bytes = bytes;
+        Ok(())
+    }
+
+    /// For values that only the host sees.
+    pub fn none() -> Self {
+        Charge {
+            used: Arc::default(),
+            bytes: 0,
+        }
     }
 }
 
@@ -98,12 +120,35 @@ impl Drop for Charge {
     }
 }
 
+/// Counted for a value that is not stored in a typed buffer.
+const VALUE_BYTES: u64 = 32;
+
+/// The type of the values in an array that stores them in a typed buffer and marks
+/// the missing ones in a bitmap.
+fn with_gaps(element: &Type) -> Option<&Type> {
+    match element {
+        Type::Option(value) if matches!(**value, Type::Bool | Type::I64 | Type::F64) => Some(value),
+        _ => None,
+    }
+}
+
+fn buffer_bytes(element: &Type, length: usize) -> Option<u64> {
+    let length = length as u64;
+    let (value, bitmap) = match with_gaps(element) {
+        Some(value) => (value, length.div_ceil(8)),
+        None => (element, 0),
+    };
+    let values = length.checked_mul(element_bytes(value))?;
+    values.checked_add(bitmap)?.checked_add(BUFFER_BYTES)
+}
+
 fn element_bytes(ty: &Type) -> u64 {
     match ty {
         Type::Bool => 1,
         Type::I64 | Type::F64 => 8,
         Type::String => 16,
         Type::Array(_) => 24,
+        Type::Option(_) | Type::Result(_) | Type::Record(_) | Type::Enum(_) => VALUE_BYTES,
         Type::Unit => unreachable!("the checker rejects arrays of Unit"),
     }
 }
@@ -116,6 +161,8 @@ pub(crate) enum Elements {
     String(Vec<Arc<str>>),
     /// Keeps the type of its elements, which an empty buffer does not show.
     Array(Type, Vec<Array>),
+    /// Records and cases, with their type.
+    Composite(Type, Vec<Value>),
 }
 
 /// Runs the same code on the vector of any variant.
@@ -127,6 +174,7 @@ macro_rules! each {
             Elements::F64($vector) => $body,
             Elements::String($vector) => $body,
             Elements::Array(_, $vector) => $body,
+            Elements::Composite(_, $vector) => $body,
         }
     };
 }
@@ -139,6 +187,9 @@ impl Elements {
             Type::F64 => Elements::F64(Vec::with_capacity(n)),
             Type::String => Elements::String(Vec::with_capacity(n)),
             Type::Array(_) => Elements::Array(ty.clone(), Vec::with_capacity(n)),
+            Type::Option(_) | Type::Result(_) | Type::Record(_) | Type::Enum(_) => {
+                Elements::Composite(ty.clone(), Vec::with_capacity(n))
+            }
             Type::Unit => unreachable!("the checker rejects arrays of Unit"),
         }
     }
@@ -149,7 +200,7 @@ impl Elements {
             Elements::I64(_) => Type::I64,
             Elements::F64(_) => Type::F64,
             Elements::String(_) => Type::String,
-            Elements::Array(ty, _) => ty.clone(),
+            Elements::Array(ty, _) | Elements::Composite(ty, _) => ty.clone(),
         }
     }
 
@@ -160,6 +211,7 @@ impl Elements {
             (Elements::F64(v), Value::F64(x)) => v.push(x),
             (Elements::String(v), Value::String(x)) => v.push(x),
             (Elements::Array(_, v), Value::Array(x)) => v.push(x),
+            (Elements::Composite(_, v), x @ Value::Composite(_)) => v.push(x),
             _ => unreachable!("the checker requires equal types"),
         }
     }
@@ -171,6 +223,7 @@ impl Elements {
             (Elements::F64(v), Value::F64(x)) => v[i] = x,
             (Elements::String(v), Value::String(x)) => v[i] = x,
             (Elements::Array(_, v), Value::Array(x)) => v[i] = x,
+            (Elements::Composite(_, v), x @ Value::Composite(_)) => v[i] = x,
             _ => unreachable!("the checker requires equal types"),
         }
     }
@@ -182,6 +235,16 @@ impl Elements {
             Elements::F64(v) => Value::F64(v[i]),
             Elements::String(v) => Value::String(v[i].clone()),
             Elements::Array(_, v) => Value::Array(v[i].clone()),
+            Elements::Composite(_, v) => v[i].clone(),
+        }
+    }
+
+    fn zero(&self) -> Value {
+        match self {
+            Elements::Bool(_) => Value::Bool(false),
+            Elements::I64(_) => Value::I64(0),
+            Elements::F64(_) => Value::F64(0.0),
+            _ => unreachable!("other types have no gaps"),
         }
     }
 
@@ -192,14 +255,82 @@ impl Elements {
             Elements::F64(v) => Elements::F64(v[start..end].to_vec()),
             Elements::String(v) => Elements::String(v[start..end].to_vec()),
             Elements::Array(ty, v) => Elements::Array(ty.clone(), v[start..end].to_vec()),
+            Elements::Composite(ty, v) => Elements::Composite(ty.clone(), v[start..end].to_vec()),
         }
     }
 }
 
 #[derive(Debug)]
 struct Buffer {
+    /// Under a missing value lies zero or `false`, which no program can see.
     elements: Elements,
+    /// Which elements are present, if the elements are of a type [`with_gaps`].
+    present: Option<Bits>,
     charge: Charge,
+}
+
+impl Buffer {
+    fn with_capacity(element: &Type, length: usize, charge: Charge) -> Self {
+        let values = with_gaps(element);
+        Buffer {
+            elements: Elements::with_capacity(values.unwrap_or(element), length),
+            present: values.map(|_| Bits::with_capacity(length)),
+            charge,
+        }
+    }
+
+    fn element_type(&self) -> Type {
+        match &self.present {
+            Some(_) => Type::Option(Arc::new(self.elements.ty())),
+            None => self.elements.ty(),
+        }
+    }
+
+    fn push(&mut self, value: Value) {
+        match &mut self.present {
+            Some(present) => {
+                let value = into_optional(value);
+                present.push(value.is_some());
+                self.elements
+                    .push(value.unwrap_or_else(|| self.elements.zero()));
+            }
+            None => self.elements.push(value),
+        }
+    }
+
+    fn set(&mut self, i: usize, value: Value) {
+        match &mut self.present {
+            Some(present) => {
+                let value = into_optional(value);
+                present.set(i, value.is_some());
+                self.elements
+                    .set(i, value.unwrap_or_else(|| self.elements.zero()));
+            }
+            None => self.elements.set(i, value),
+        }
+    }
+
+    fn get(&self, i: usize, charge: impl FnOnce(usize) -> Result<Charge>) -> Result<Value> {
+        let Some(present) = &self.present else {
+            return Ok(self.elements.get(i));
+        };
+        let value = present.get(i).then(|| self.elements.get(i));
+        let charge = charge(usize::from(value.is_some()))?;
+        Ok(optional(self.element_type(), value, charge))
+    }
+}
+
+/// An `Option` as a value.
+fn optional(ty: Type, value: Option<Value>, charge: Charge) -> Value {
+    let case = u32::from(value.is_some());
+    Value::charged(ty, case, value.into_iter().collect(), charge)
+}
+
+fn into_optional(value: Value) -> Option<Value> {
+    match value {
+        Value::Composite(option) => option.values().first().cloned(),
+        other => unreachable!("the checker requires an Option, not {other:?}"),
+    }
 }
 
 /// An array value. Cloning it shares the buffer.
@@ -210,30 +341,66 @@ pub struct Array {
     length: usize,
 }
 
-/// Arrays are equal if they have the same length and equal elements, so an array
-/// that contains NaN does not equal itself.
-impl PartialEq for Array {
-    fn eq(&self, other: &Array) -> bool {
+impl Array {
+    /// See [`Value::equals`]. Arrays are equal if they have the same length and equal
+    /// elements, so an array that contains NaN does not equal itself.
+    pub(crate) fn equals(&self, other: &Array, budget: &mut u64) -> Option<bool> {
+        if self.length != other.length {
+            return Some(false);
+        }
+        spend(budget, self.length)?;
+        if self.mask() != other.mask() {
+            return Some(false);
+        }
         let (a, b) = (self.window(), other.window());
-        match (&self.buffer.elements, &other.buffer.elements) {
+        Some(match (&self.buffer.elements, &other.buffer.elements) {
             (Elements::Bool(x), Elements::Bool(y)) => x[a] == y[b],
             (Elements::I64(x), Elements::I64(y)) => x[a] == y[b],
             (Elements::F64(x), Elements::F64(y)) => x[a] == y[b],
             (Elements::String(x), Elements::String(y)) => x[a] == y[b],
-            (Elements::Array(_, x), Elements::Array(_, y)) => x[a] == y[b],
+            (Elements::Array(_, x), Elements::Array(_, y)) => {
+                for (x, y) in x[a].iter().zip(&y[b]) {
+                    if !x.equals(y, budget)? {
+                        return Some(false);
+                    }
+                }
+                true
+            }
+            (Elements::Composite(_, x), Elements::Composite(_, y)) => {
+                for (x, y) in x[a].iter().zip(&y[b]) {
+                    if !x.equals(y, budget)? {
+                        return Some(false);
+                    }
+                }
+                true
+            }
             _ => false,
+        })
+    }
+
+    /// Takes the number of parts of all elements from `budget`.
+    pub(crate) fn measure(&self, budget: &mut u64) -> Option<()> {
+        match &self.buffer.elements {
+            Elements::Array(_, v) => v[self.window()].iter().try_for_each(|a| {
+                spend(budget, a.length)?;
+                a.measure(budget)
+            }),
+            Elements::Composite(_, v) => {
+                v[self.window()].iter().try_for_each(|x| x.measure(budget))
+            }
+            _ => Some(()),
         }
     }
-}
 
-impl Array {
+    pub fn iter(&self) -> impl Iterator<Item = Value> {
+        (0..self.length).filter_map(|i| self.get(i))
+    }
+
     /// Creates an empty array with space for `length` elements, which are already
     /// counted. The caller adds exactly that many with [`Filling::add`].
     pub(crate) fn fill(element: &Type, length: usize, memory: &Memory) -> Result<Filling> {
-        Ok(Filling(Buffer {
-            charge: memory.reserve(element, length)?,
-            elements: Elements::with_capacity(element, length),
-        }))
+        let charge = memory.reserve(element, length)?;
+        Ok(Filling(Buffer::with_capacity(element, length, charge)))
     }
 
     pub fn len(&self) -> usize {
@@ -245,7 +412,7 @@ impl Array {
     }
 
     pub fn element_type(&self) -> Type {
-        self.buffer.elements.ty()
+        self.buffer.element_type()
     }
 
     fn window(&self) -> std::ops::Range<usize> {
@@ -254,7 +421,20 @@ impl Array {
 
     pub fn get(&self, index: usize) -> Option<Value> {
         let inside = index < self.length;
-        inside.then(|| self.buffer.elements.get(self.start + index))
+        let element = |i| self.buffer.get(i, |_| Ok(Charge::none())).ok();
+        inside.then(|| element(self.start + index)).flatten()
+    }
+
+    /// An element for the running program. The index must be inside the array.
+    pub(crate) fn element(&self, index: usize, memory: &Memory) -> Result<Value> {
+        self.buffer.get(self.start + index, |n| memory.composite(n))
+    }
+
+    /// Which elements are present, or nothing if none can be missing.
+    fn mask(&self) -> Option<Bits> {
+        let window = self.window();
+        let present = self.buffer.present.as_ref();
+        present.map(|p| p.slice(window.start, window.end))
     }
 
     /// The elements from `start` up to but not including `end`.
@@ -267,15 +447,6 @@ impl Array {
         Some(self)
     }
 
-    /// Elements that a full comparison reads, including those of inner arrays.
-    pub(crate) fn work(&self) -> u64 {
-        let inner = match &self.buffer.elements {
-            Elements::Array(_, v) => v[self.window()].iter().map(Array::work).sum(),
-            _ => 0,
-        };
-        self.length as u64 + inner
-    }
-
     fn is_unique(&mut self) -> bool {
         Arc::get_mut(&mut self.buffer).is_some()
     }
@@ -285,9 +456,13 @@ impl Array {
         if !self.is_unique() {
             let window = self.window();
             let elements = &self.buffer.elements;
-            let charge = memory.reserve(&elements.ty(), self.length)?;
+            let charge = memory.reserve(&self.element_type(), self.length)?;
             let elements = elements.copy(window.start, window.end);
-            self.buffer = Arc::new(Buffer { elements, charge });
+            self.buffer = Arc::new(Buffer {
+                elements,
+                present: self.mask(),
+                charge,
+            });
             self.start = 0;
             #[cfg(test)]
             memory.copies.set(memory.copies.get() + 1);
@@ -299,7 +474,7 @@ impl Array {
     pub(crate) fn set(&mut self, index: usize, value: Value, memory: &Memory) -> Result<()> {
         self.own(memory)?;
         let at = self.start + index;
-        self.own(memory)?.elements.set(at, value);
+        self.own(memory)?.set(at, value);
         Ok(())
     }
 
@@ -307,16 +482,16 @@ impl Array {
         self.own(memory)?;
         let end = self.start + self.length;
         let buffer = self.own(memory)?;
-        let bytes = element_bytes(&buffer.elements.ty());
         // Elements after the window belong to an array that no longer exists.
-        let unused = each!(&mut buffer.elements, v => {
-            let unused = v.len() - end;
-            v.truncate(end);
-            unused
-        });
-        buffer.charge.shrink(unused as u64 * bytes);
-        buffer.charge.grow(bytes, memory)?;
-        buffer.elements.push(value);
+        each!(&mut buffer.elements, v => v.truncate(end));
+        if let Some(present) = &mut buffer.present {
+            present.truncate(end);
+        }
+        let bytes = buffer_bytes(&buffer.element_type(), end + 1);
+        buffer
+            .charge
+            .resize(bytes.ok_or(Failure::Memory)?, memory)?;
+        buffer.push(value);
         self.length += 1;
         Ok(self)
     }
@@ -324,18 +499,18 @@ impl Array {
     /// Adds the elements in index order, starting from zero.
     pub(crate) fn sum(&self) -> Result<Value> {
         match &self.buffer.elements {
-            Elements::I64(v) => {
+            Elements::I64(v) if self.buffer.present.is_none() => {
                 let mut total = 0_i64;
                 for (i, x) in v[self.window()].iter().enumerate() {
                     total = i64::apply(Arithmetic::Add, total, *x).map_err(|f| f.at(i))?;
                 }
                 Ok(Value::I64(total))
             }
-            Elements::F64(v) => {
+            Elements::F64(v) if self.buffer.present.is_none() => {
                 let numbers = v[self.window()].iter();
                 Ok(Value::F64(numbers.fold(0.0, |total, x| total + x)))
             }
-            _ => unreachable!("the checker requires numbers"),
+            _ => unreachable!("the checker requires complete numbers"),
         }
     }
 }
@@ -345,7 +520,7 @@ pub(crate) struct Filling(Buffer);
 
 impl Filling {
     pub fn add(&mut self, value: Value) {
-        self.0.elements.push(value);
+        self.0.push(value);
     }
 
     pub fn finish(self) -> Array {
@@ -359,6 +534,7 @@ impl Filling {
 }
 
 pub(crate) trait Number: Copy {
+    const ZERO: Self;
     fn apply(operator: Arithmetic, a: Self, b: Self) -> Result<Self>;
     fn negate(self) -> Result<Self>;
     /// The elements of an array and the array's window among them.
@@ -367,6 +543,8 @@ pub(crate) trait Number: Copy {
 }
 
 impl Number for i64 {
+    const ZERO: i64 = 0;
+
     #[inline]
     fn apply(operator: Arithmetic, a: i64, b: i64) -> Result<i64> {
         let result = match operator {
@@ -403,6 +581,8 @@ impl Number for i64 {
 }
 
 impl Number for f64 {
+    const ZERO: f64 = 0.0;
+
     #[inline]
     fn apply(operator: Arithmetic, a: f64, b: f64) -> Result<f64> {
         Ok(match operator {
@@ -433,19 +613,145 @@ impl Number for f64 {
     }
 }
 
-/// Replaces every element, in place if nothing else uses the array.
+/// One side of an operation on numbers.
+pub(crate) enum Operand {
+    Array(Array),
+    Number(Value),
+    /// A single missing value.
+    Missing,
+}
+
+impl Operand {
+    pub fn new(value: Value) -> Operand {
+        match value {
+            Value::Array(array) => Operand::Array(array),
+            Value::Composite(_) => match into_optional(value) {
+                Some(value) => Operand::Number(value),
+                None => Operand::Missing,
+            },
+            number => Operand::Number(number),
+        }
+    }
+}
+
+/// Replaces every element that is present in the result, in place if nothing else
+/// uses the array. `mask` tells which ones are, if some may be missing.
 fn update<T: Number>(
     mut array: Array,
+    mask: Option<Bits>,
     memory: &Memory,
     step: impl Fn(usize, T) -> Result<T>,
 ) -> Result<Value> {
     array.own(memory)?;
     let window = array.window();
-    let elements = &mut array.own(memory)?.elements;
-    for (i, x) in T::vector(elements)[window].iter_mut().enumerate() {
-        *x = step(i, *x).map_err(|f| f.at(i))?;
+    let buffer = array.own(memory)?;
+    let numbers = &mut T::vector(&mut buffer.elements)[window];
+    match &mask {
+        None => {
+            for (i, x) in numbers.iter_mut().enumerate() {
+                *x = step(i, *x).map_err(|f| f.at(i))?;
+            }
+        }
+        Some(mask) => {
+            for (i, x) in numbers.iter_mut().enumerate() {
+                *x = match mask.get(i) {
+                    true => step(i, *x).map_err(|f| f.at(i))?,
+                    false => T::ZERO,
+                };
+            }
+        }
+    }
+    if let Some(mask) = mask {
+        array.set_mask(mask, memory)?;
     }
     Ok(Value::Array(array))
+}
+
+impl Array {
+    /// Says which elements are present. The buffer must be the array's own.
+    fn set_mask(&mut self, mask: Bits, memory: &Memory) -> Result<()> {
+        let window = self.window();
+        let buffer = self.own(memory)?;
+        if window.start == 0 && each!(&buffer.elements, v => v.len()) == window.end {
+            buffer.present = Some(mask);
+        } else {
+            let length = each!(&buffer.elements, v => v.len());
+            let present = buffer
+                .present
+                .get_or_insert_with(|| Bits::repeat(false, length));
+            for (i, at) in window.enumerate() {
+                present.set(at, mask.get(i));
+            }
+        }
+        let length = each!(&buffer.elements, v => v.len());
+        let bytes = buffer_bytes(&buffer.element_type(), length);
+        buffer.charge.resize(bytes.ok_or(Failure::Memory)?, memory)
+    }
+
+    /// The same buffer without its bitmap. Every element must be present.
+    fn complete(mut self, memory: &Memory) -> Result<Array> {
+        let buffer = self.own(memory)?;
+        buffer.present = None;
+        let length = each!(&buffer.elements, v => v.len());
+        let bytes = buffer_bytes(&buffer.element_type(), length);
+        buffer
+            .charge
+            .resize(bytes.ok_or(Failure::Memory)?, memory)?;
+        Ok(self)
+    }
+
+    fn count_present(&self) -> usize {
+        match (&self.buffer.elements, self.mask()) {
+            (_, Some(mask)) => mask.count_ones(),
+            (Elements::Composite(_, v), None) => {
+                let present = |x: &&Value| matches!(x, Value::Composite(c) if c.case == 1);
+                v[self.window()].iter().filter(present).count()
+            }
+            _ => unreachable!("the checker requires elements that may be missing"),
+        }
+    }
+
+    pub(crate) fn count_missing(&self) -> usize {
+        self.length - self.count_present()
+    }
+
+    /// The elements that are present, without their `Option`.
+    pub(crate) fn present(&self, element: &Type, memory: &Memory) -> Result<Array> {
+        let count = self.count_present();
+        if count == self.length && self.buffer.present.is_some() {
+            return self.clone().complete(memory);
+        }
+        let mut filling = Array::fill(element, count, memory)?;
+        for i in 0..self.length {
+            if let Some(value) = self.value(i) {
+                filling.add(value);
+            }
+        }
+        Ok(filling.finish())
+    }
+
+    /// The array with `value` in the place of missing elements.
+    pub(crate) fn fill_missing(
+        &self,
+        value: Value,
+        element: &Type,
+        memory: &Memory,
+    ) -> Result<Array> {
+        let mut filling = Array::fill(element, self.length, memory)?;
+        for i in 0..self.length {
+            filling.add(self.value(i).unwrap_or_else(|| value.clone()));
+        }
+        Ok(filling.finish())
+    }
+
+    /// The value in an element that may be missing.
+    fn value(&self, i: usize) -> Option<Value> {
+        let at = self.start + i;
+        match (&self.buffer.present, &self.buffer.elements) {
+            (Some(present), elements) => present.get(at).then(|| elements.get(at)),
+            (None, elements) => into_optional(elements.get(at)),
+        }
+    }
 }
 
 /// Two arrays, element by element. Reuses the storage of either one if it can.
@@ -458,37 +764,91 @@ fn combine<T: Number>(
     if left.length != right.length {
         return Err(Failure::Lengths(left.length, right.length));
     }
+    let mask = match (left.mask(), right.mask()) {
+        (Some(mut a), Some(b)) => {
+            a.and(&b);
+            Some(a)
+        }
+        (a, b) => a.or(b),
+    };
     if !left.is_unique() && right.is_unique() {
         let left = T::slice(&left);
-        return update(right, memory, |i, b| T::apply(operator, left[i], b));
+        return update(right, mask, memory, |i, b| T::apply(operator, left[i], b));
     }
     let right = T::slice(&right);
-    update(left, memory, |i, a| T::apply(operator, a, right[i]))
+    update(left, mask, memory, |i, a| T::apply(operator, a, right[i]))
+}
+
+/// An array with the length of `like` in which every element is missing.
+fn all_missing(like: &Array, memory: &Memory) -> Result<Value> {
+    let element = match like.element_type() {
+        ty @ Type::Option(_) => ty,
+        ty => Type::Option(Arc::new(ty)),
+    };
+    let charge = memory.reserve(&element, like.length)?;
+    let mut buffer = Buffer::with_capacity(&element, like.length, charge);
+    match &mut buffer.elements {
+        Elements::I64(v) => v.resize(like.length, 0),
+        Elements::F64(v) => v.resize(like.length, 0.0),
+        _ => unreachable!("the checker requires numbers"),
+    }
+    buffer.present = Some(Bits::repeat(false, like.length));
+    Ok(Value::Array(Filling(buffer).finish()))
 }
 
 /// Arithmetic in which at least one operand is an array.
 pub(crate) fn arithmetic(
     operator: Arithmetic,
-    left: Value,
-    right: Value,
+    left: Operand,
+    right: Operand,
     memory: &Memory,
 ) -> Result<Value> {
+    use Operand::{Missing, Number as One};
     match (left, right) {
-        (Value::Array(a), Value::Array(b)) => match a.buffer.elements {
+        (Operand::Array(a), Operand::Array(b)) => match a.buffer.elements {
             Elements::I64(_) => combine::<i64>(operator, a, b, memory),
             _ => combine::<f64>(operator, a, b, memory),
         },
-        (Value::Array(a), Value::I64(b)) => update(a, memory, |_, a| i64::apply(operator, a, b)),
-        (Value::Array(a), Value::F64(b)) => update(a, memory, |_, a| f64::apply(operator, a, b)),
-        (Value::I64(a), Value::Array(b)) => update(b, memory, |_, b| i64::apply(operator, a, b)),
-        (Value::F64(a), Value::Array(b)) => update(b, memory, |_, b| f64::apply(operator, a, b)),
-        _ => unreachable!("the checker requires an array"),
+        (Operand::Array(a), One(b)) => {
+            let mask = a.mask();
+            match b {
+                Value::I64(b) => update(a, mask, memory, |_, a| i64::apply(operator, a, b)),
+                Value::F64(b) => update(a, mask, memory, |_, a| f64::apply(operator, a, b)),
+                other => unreachable!("the checker requires a number, not {other:?}"),
+            }
+        }
+        (One(a), Operand::Array(b)) => {
+            let mask = b.mask();
+            match a {
+                Value::I64(a) => update(b, mask, memory, |_, b| i64::apply(operator, a, b)),
+                Value::F64(a) => update(b, mask, memory, |_, b| f64::apply(operator, a, b)),
+                other => unreachable!("the checker requires a number, not {other:?}"),
+            }
+        }
+        (Operand::Array(like), Missing) | (Missing, Operand::Array(like)) => {
+            all_missing(&like, memory)
+        }
+        _ => unreachable!("one side is an array"),
     }
 }
 
+/// Lets every element be missing, because the other operand can be.
+pub(crate) fn allow_missing(value: Value, memory: &Memory) -> Result<Value> {
+    let Value::Array(mut array) = value else {
+        unreachable!("called for arrays")
+    };
+    if array.buffer.present.is_none() {
+        let mask = Bits::repeat(true, array.length);
+        array.own(memory)?;
+        array.set_mask(mask, memory)?;
+    }
+    Ok(Value::Array(array))
+}
+
 pub(crate) fn negate(array: Array, memory: &Memory) -> Result<Value> {
+    let mask = array.mask();
     match array.buffer.elements {
-        Elements::I64(_) => update(array, memory, |_, x: i64| x.negate()),
-        _ => update(array, memory, |_, x: f64| x.negate()),
+        Elements::I64(_) => update(array, mask, memory, |_, x: i64| x.negate()),
+        _ => update(array, mask, memory, |_, x: f64| x.negate()),
     }
 }

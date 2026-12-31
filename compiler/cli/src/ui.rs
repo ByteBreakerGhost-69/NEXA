@@ -16,7 +16,7 @@ use crossterm::{execute, queue};
 use nexa::{GRAMMAR_VERSION, Options, PARSER_VERSION, check, format, parse, printable, render};
 
 use crate::editor::{Action, Editor, Suggestion, Suggestions, wrap};
-use crate::session::{Answer, Reply, SHOWN_ELEMENTS, Session, is_incomplete, show};
+use crate::session::{Answer, Reply, SHOWN_ELEMENTS, Session, is_incomplete};
 
 struct CommandInfo {
     name: &'static str,
@@ -374,8 +374,39 @@ impl Ui {
             return;
         }
         const WORDS: &[&str] = &[
-            "return", "false", "Bool", "I64", "F64", "String", "Unit", "else", "true", "for",
-            "let", "not", "and", "var", "Array", "length", "push", "repeat", "sum", "to_f64",
+            "return",
+            "false",
+            "Bool",
+            "I64",
+            "F64",
+            "String",
+            "Unit",
+            "else",
+            "true",
+            "for",
+            "let",
+            "not",
+            "and",
+            "var",
+            "Array",
+            "length",
+            "push",
+            "repeat",
+            "sum",
+            "to_f64",
+            "record",
+            "enum",
+            "match",
+            "Some",
+            "None",
+            "Ok",
+            "Err",
+            "Option",
+            "Result",
+            "present",
+            "count_missing",
+            "fill_missing",
+            "value_or",
         ];
         let names = self.session.names().chain(WORDS.iter().copied());
         let fitting: Vec<_> = names.filter(|n| n.starts_with(&typed)).collect();
@@ -563,7 +594,7 @@ fn on_file(
     let result = match command {
         "load" => return session.load(file, source),
         "run" => nexa::execute(source, &options).map(|value| {
-            let shown = show(&value, SHOWN_ELEMENTS);
+            let shown = value.show(SHOWN_ELEMENTS);
             vec![Reply::Value(shown, value.ty().to_string())]
         }),
         "check" => parse(source, &options)

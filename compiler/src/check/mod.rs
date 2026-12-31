@@ -4,13 +4,18 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::ast::{self, Item, Module, Name, TypeName};
+use crate::ast::{self, Item, Module, Name};
 use crate::diagnostic::{Code, Diagnostic, Span, Stage, shorten};
 use crate::hir::{
     Arithmetic, Block, Builtin, Comparison, Expr, ExprKind, Function, FunctionId, Local, LocalId,
-    Logic, Program, Read, Statement, StatementKind, Type,
+    Logic, Part, Program, Read, Statement, StatementKind, Type,
 };
 use crate::last_use;
+
+mod cases;
+mod types;
+
+use types::{Types, array_of};
 
 type Result<T> = std::result::Result<T, Box<Diagnostic>>;
 
@@ -21,6 +26,7 @@ pub fn check(module: &Module) -> Result<Program> {
     for item in &module.items {
         match item {
             Item::Function(function) => declared.push(function),
+            Item::Record(_) | Item::Enum(_) => {}
             Item::Import(import) => {
                 let parts: Vec<_> = import.path.iter().map(|n| &*n.text).collect();
                 let path = parts.join(".");
@@ -36,15 +42,17 @@ pub fn check(module: &Module) -> Result<Program> {
     }
     let ids = (0..).map(FunctionId);
     let names = declared.iter().map(|f| &*f.name.text).zip(ids).collect();
-    // Bodies may call any function, so every signature is resolved first.
-    let signatures = declared.iter().map(|f| signature(f));
+    // Bodies may use any type and function, so these are resolved first.
+    let types = Types::new(module)?;
+    let signatures = declared.iter().map(|f| signature(f, &types));
     let signatures = signatures.collect::<Result<Vec<_>>>()?;
     let module_functions = declared.iter().zip(&signatures);
-    let functions = module_functions.map(|(f, own)| function(f, own, &signatures, &names));
+    let functions = module_functions.map(|(f, own)| function(f, own, &signatures, &names, &types));
     let functions = functions.collect::<Result<_>>()?;
     let path: Vec<_> = module.path.iter().map(|n| &*n.text).collect();
     Ok(Program {
         module: path.join("."),
+        types: types.in_source_order(module),
         functions,
     })
 }
@@ -67,6 +75,44 @@ fn mismatch(expected: &str, found: &Type, span: Span) -> Box<Diagnostic> {
     type_error(Code::TypeMismatch, message, span)
 }
 
+/// A mismatch between two whole types. Names the part that differs, unless the
+/// types differ as a whole (TYPE-011).
+fn type_mismatch(expected: &Type, found: &Type, span: Span) -> Box<Diagnostic> {
+    let mut d = mismatch(&expected.to_string(), found, span);
+    if let Some(reason) = difference(expected, found) {
+        d.message += &format!("; {reason}");
+    }
+    d
+}
+
+/// Follows two types to the first part that differs.
+fn difference(expected: &Type, found: &Type) -> Option<String> {
+    let inside = |what: &str, expected: &Type, found: &Type| {
+        difference(expected, found).or_else(|| {
+            (expected != found).then(|| format!("{what} must be {expected}, not {found}"))
+        })
+    };
+    match (expected, found) {
+        (expected, Type::Option(value)) if **value == *expected => {
+            Some("the value may be missing, so use 'match' or 'value_or' first".into())
+        }
+        (Type::Option(value), found) if **value == *found => {
+            Some("write Some(...) for a value that is present".into())
+        }
+        (Type::Array(a), Type::Array(b)) => match (&**a, &**b) {
+            (a, Type::Option(b)) if *a == **b => {
+                Some("elements may be missing, so use 'present' or 'fill_missing' first".into())
+            }
+            (a, b) => inside("the elements", a, b),
+        },
+        (Type::Option(a), Type::Option(b)) => inside("the value", a, b),
+        (Type::Result(a), Type::Result(b)) => {
+            inside("the value of Ok", &a.0, &b.0).or_else(|| inside("the value of Err", &a.1, &b.1))
+        }
+        _ => None,
+    }
+}
+
 /// Checks a value for a place that requires a type.
 fn require(expected: &Type, found: &Type, span: Span) -> Result<()> {
     if (expected, found) == (&Type::I64, &Type::F64) {
@@ -78,35 +124,9 @@ fn require(expected: &Type, found: &Type, span: Span) -> Result<()> {
 
 fn same(expected: &Type, found: &Type, span: Span) -> Result<()> {
     if expected != found {
-        return Err(mismatch(&expected.to_string(), found, span));
+        return Err(type_mismatch(expected, found, span));
     }
     Ok(())
-}
-
-fn resolve(t: &TypeName) -> Result<Type> {
-    Ok(match &*t.name.text {
-        "Bool" => Type::Bool,
-        "I64" => Type::I64,
-        "F64" => Type::F64,
-        "String" => Type::String,
-        "Unit" => Type::Unit,
-        "Array" => {
-            let [element] = &t.arguments[..] else {
-                let message = "Array needs one element type, as in Array<F64>".to_string();
-                return Err(type_error(Code::TypeMismatch, message, t.span));
-            };
-            array_of(resolve(element)?, element.span)?
-        }
-        _ => return Err(unknown("type", &t.name)),
-    })
-}
-
-fn array_of(element: Type, span: Span) -> Result<Type> {
-    if element == Type::Unit {
-        let message = "An array cannot hold Unit".to_string();
-        return Err(type_error(Code::TypeMismatch, message, span));
-    }
-    Ok(Type::Array(Arc::new(element)))
 }
 
 /// What callers of a function need to know.
@@ -116,11 +136,11 @@ struct Signature {
     name_span: Span,
 }
 
-fn signature(f: &ast::Function) -> Result<Signature> {
-    let parameters = f.parameters.iter().map(|p| resolve(&p.type_name));
+fn signature(f: &ast::Function, types: &Types) -> Result<Signature> {
+    let parameters = f.parameters.iter().map(|p| types.resolve(&p.type_name));
     Ok(Signature {
         parameters: parameters.collect::<Result<_>>()?,
-        return_type: resolve(&f.return_type)?,
+        return_type: types.resolve(&f.return_type)?,
         name_span: f.name.span,
     })
 }
@@ -130,8 +150,10 @@ fn function<'a>(
     own: &'a Signature,
     signatures: &'a [Signature],
     names: &'a HashMap<&'a str, FunctionId>,
+    types: &'a Types,
 ) -> Result<Function> {
     let mut checker = Checker {
+        types,
         signatures,
         names,
         return_type: &own.return_type,
@@ -175,6 +197,7 @@ fn result(block: &Block) -> (&Type, Span) {
 }
 
 struct Checker<'a> {
+    types: &'a Types<'a>,
     signatures: &'a [Signature],
     names: &'a HashMap<&'a str, FunctionId>,
     return_type: &'a Type,
@@ -242,7 +265,8 @@ impl<'a> Checker<'a> {
                 annotation,
                 value,
             } => {
-                let annotation = annotation.as_ref().map(resolve).transpose()?;
+                let annotation = annotation.as_ref().map(|t| self.types.resolve(t));
+                let annotation = annotation.transpose()?;
                 let value = self.expression(value, annotation.as_ref())?;
                 if let Some(annotation) = &annotation {
                     require(annotation, &value.ty, value.node.span)?;
@@ -308,13 +332,12 @@ impl<'a> Checker<'a> {
     }
 
     fn assignment(&mut self, target: &'a ast::Expr, value: &'a ast::Expr) -> Result<StatementKind> {
-        let (name, index) = match &target.kind {
-            ast::ExprKind::Name(name) => (name, None),
-            ast::ExprKind::Index(array, index) => match &array.kind {
-                ast::ExprKind::Name(name) => (name, Some(index)),
-                _ => unreachable!("the parser accepts only an index into a name"),
-            },
-            _ => unreachable!("the parser accepts no other target"),
+        let whole = match &target.kind {
+            ast::ExprKind::Index(whole, _) | ast::ExprKind::Member { object: whole, .. } => whole,
+            _ => target,
+        };
+        let ast::ExprKind::Name(name) = &whole.kind else {
+            unreachable!("the parser accepts only names and their parts")
         };
         let id = self.lookup(name)?;
         let local = &self.locals[id.0 as usize];
@@ -326,22 +349,27 @@ impl<'a> Checker<'a> {
             return Err(d);
         }
         let mut wanted = local.ty.clone();
-        let index = match index {
-            Some(index) => {
+        let part = match &target.kind {
+            ast::ExprKind::Index(_, index) => {
                 let Type::Array(element) = &wanted else {
                     return Err(mismatch("an array", &wanted, name.span));
                 };
                 wanted = (**element).clone();
-                Some(self.operand(index, &Type::I64)?)
+                Part::Element(self.operand(index, &Type::I64)?)
             }
-            None => None,
+            ast::ExprKind::Member { name: field, .. } => {
+                let (ty, position) = cases::field(&wanted, field, name.span)?;
+                wanted = ty;
+                Part::Field(position)
+            }
+            _ => Part::Whole,
         };
         let value = self.expression(value, Some(&wanted))?;
         require(&wanted, &value.ty, value.node.span)?;
         self.assignments += 1;
         Ok(StatementKind::Assign {
             local: id,
-            index,
+            part,
             value,
         })
     }
@@ -396,38 +424,67 @@ impl<'a> Checker<'a> {
         Ok((variable, body))
     }
 
+    /// Checks one expression. This function and [`Self::kind`] are on the stack for
+    /// every level of nesting, so they hold no temporary values of their own.
     fn expression(&mut self, e: &'a ast::Expr, wanted: Option<&Type>) -> Result<Box<Expr>> {
-        let (ty, kind) = match &e.kind {
+        if matches!(e.kind, ast::ExprKind::Binary(..)) {
+            return self.chain(e);
+        }
+        let (ty, kind) = self.kind(e, wanted)?;
+        Ok(expr(e, ty, kind))
+    }
+
+    /// Checks a chain such as `a + b + c` in a loop, because it can be much longer
+    /// than nesting can be deep.
+    fn chain(&mut self, e: &'a ast::Expr) -> Result<Box<Expr>> {
+        let (mut chain, mut first) = (Vec::new(), e);
+        while let ast::ExprKind::Binary(operator, left, right) = &first.kind {
+            chain.push((first, *operator, &**right));
+            first = left;
+        }
+        let mut left = self.expression(first, None)?;
+        while let Some((e, operator, right)) = chain.pop() {
+            let (ty, kind) = self.binary(operator, left, right)?;
+            left = expr(e, ty, kind);
+        }
+        Ok(left)
+    }
+
+    fn kind(&mut self, e: &'a ast::Expr, wanted: Option<&Type>) -> Result<(Type, ExprKind)> {
+        let span = e.node.span;
+        match &e.kind {
             ast::ExprKind::Boolean(_)
             | ast::ExprKind::Integer(_)
             | ast::ExprKind::Float(_)
-            | ast::ExprKind::String(_) => literal(e)?,
-            ast::ExprKind::Name(name) => self.variable(name)?,
-            ast::ExprKind::Call(name, arguments) => {
-                self.call(e.node.span, name, arguments, wanted)?
-            }
-            ast::ExprKind::Unary("not", operand) => {
-                let operand = self.operand(operand, &Type::Bool)?;
-                (Type::Bool, ExprKind::Not(operand))
-            }
-            ast::ExprKind::Unary(_, operand) => self.negate(operand)?,
-            ast::ExprKind::Binary(operator, left, right) => {
-                // Checked here, so that long chains such as `a + b + c` stay shallow.
-                let left = self.expression(left, None)?;
-                self.binary(operator, left, right)?
-            }
+            | ast::ExprKind::String(_) => literal(e),
+            ast::ExprKind::Name(name) => match &*name.text {
+                "Some" | "None" | "Ok" | "Err" => self.standard_case(e, name, &[], wanted),
+                _ => self.variable(name),
+            },
+            ast::ExprKind::Call(name, arguments) => self.call(e, name, arguments, wanted),
+            ast::ExprKind::Build(name, fields) => self.build(span, name, fields),
+            ast::ExprKind::Member {
+                object,
+                name,
+                arguments,
+            } => self.member(span, object, name, arguments.as_deref()),
+            ast::ExprKind::Try(operand) => self.propagate(span, operand),
+            ast::ExprKind::Match(value, arms) => self.match_expression(span, value, arms, wanted),
+            ast::ExprKind::Unary("not", operand) => self.not(operand),
+            ast::ExprKind::Unary(_, operand) => self.negate(operand),
+            ast::ExprKind::Binary(..) => unreachable!("checked as a chain"),
             ast::ExprKind::If(condition, then_block, else_block) => {
-                self.if_expression(condition, then_block, else_block, wanted)?
+                self.if_expression(condition, then_block, else_block, wanted)
             }
-            ast::ExprKind::Array { elements, .. } => self.array(e.node.span, elements, wanted)?,
-            ast::ExprKind::Index(array, index) => self.index(array, index)?,
-            ast::ExprKind::Slice { array, start, end } => self.slice(array, start, end)?,
-        };
-        Ok(Box::new(Expr {
-            node: e.node,
-            ty,
-            kind,
-        }))
+            ast::ExprKind::Array { elements, .. } => self.array(span, elements, wanted),
+            ast::ExprKind::Index(array, index) => self.index(array, index),
+            ast::ExprKind::Slice { array, start, end } => self.slice(array, start, end),
+        }
+    }
+
+    fn not(&mut self, operand: &'a ast::Expr) -> Result<(Type, ExprKind)> {
+        let operand = self.operand(operand, &Type::Bool)?;
+        Ok((Type::Bool, ExprKind::Not(operand)))
     }
 
     fn lookup(&self, name: &Name) -> Result<LocalId> {
@@ -468,15 +525,27 @@ impl<'a> Checker<'a> {
             Some(Type::Array(element)) => Some((**element).clone()),
             _ => None,
         };
+        // Without a required type, the first element that has a type of its own decides.
+        let mut decisive = None;
+        if element.is_none()
+            && let Some(i) = elements.iter().position(|e| !is_undetermined(e))
+        {
+            let e = self.expression(&elements[i], None)?;
+            array_of(e.ty.clone(), e.node.span)?;
+            element = Some(e.ty.clone());
+            decisive = Some((i, e));
+        }
         let mut checked = Vec::with_capacity(elements.len());
-        for e in elements {
-            let e = self.expression(e, element.as_ref())?;
-            match &element {
-                Some(element) => require(element, &e.ty, e.node.span)?,
-                None => {
-                    array_of(e.ty.clone(), e.node.span)?;
-                    element = Some(e.ty.clone());
+        for (i, e) in elements.iter().enumerate() {
+            let e = match decisive.take() {
+                Some((at, e)) if at == i => e,
+                other => {
+                    decisive = other;
+                    self.expression(e, element.as_ref())?
                 }
+            };
+            if let Some(element) = &element {
+                require(element, &e.ty, e.node.span)?;
             }
             checked.push(*e);
         }
@@ -503,6 +572,17 @@ impl<'a> Checker<'a> {
         Ok((checked, element))
     }
 
+    /// Checks an operand that must be an array with elements that may be missing, and
+    /// returns the type of those that are present.
+    fn gaps_operand(&mut self, e: &'a ast::Expr) -> Result<(Box<Expr>, Type)> {
+        let (array, element) = self.array_operand(e, None)?;
+        let Type::Option(value) = element else {
+            let expected = "an array of Option";
+            return Err(mismatch(expected, &array.ty, e.node.span));
+        };
+        Ok((array, (*value).clone()))
+    }
+
     fn index(&mut self, array: &'a ast::Expr, index: &'a ast::Expr) -> Result<(Type, ExprKind)> {
         let (mut array, element) = self.array_operand(array, None)?;
         let before = self.assignments;
@@ -527,12 +607,19 @@ impl<'a> Checker<'a> {
 
     fn call(
         &mut self,
-        span: Span,
+        e: &'a ast::Expr,
         name: &'a Name,
         arguments: &'a [ast::Expr],
         wanted: Option<&Type>,
     ) -> Result<(Type, ExprKind)> {
+        let span = e.node.span;
+        if matches!(&*name.text, "Some" | "None" | "Ok" | "Err") {
+            return self.standard_case(e, name, arguments, wanted);
+        }
         let Some(id) = self.names.get(&*name.text).copied() else {
+            if self.types.get(&name.text).is_some() {
+                return Err(self.not_a_function(name));
+            }
             let mut builtins = Builtin::ALL.into_iter();
             return match builtins.find(|b| b.name() == name.text) {
                 Some(builtin) => self.builtin(span, builtin, arguments, wanted),
@@ -545,18 +632,27 @@ impl<'a> Checker<'a> {
             d.related.push((callee.name_span, "Function declaration"));
             return Err(d);
         }
-        let mut checked = Vec::with_capacity(arguments.len());
-        let mut before = Vec::with_capacity(arguments.len());
-        for (argument, parameter) in arguments.iter().zip(&callee.parameters) {
-            let argument = self.expression(argument, Some(parameter))?;
-            require(parameter, &argument.ty, argument.node.span)?;
+        let arguments = arguments.iter().zip(&callee.parameters);
+        let checked = self.arguments(arguments)?;
+        Ok((callee.return_type.clone(), ExprKind::Call(id, checked)))
+    }
+
+    /// Checks the operands of one operation against the types they must have.
+    fn arguments<'t>(
+        &mut self,
+        arguments: impl Iterator<Item = (&'a ast::Expr<'a>, &'t Type)>,
+    ) -> Result<Vec<Expr>> {
+        let (mut checked, mut before) = (Vec::new(), Vec::new());
+        for (argument, wanted) in arguments {
+            let argument = self.expression(argument, Some(wanted))?;
+            require(wanted, &argument.ty, argument.node.span)?;
             checked.push(*argument);
             before.push(self.assignments);
         }
         for (argument, before) in checked.iter_mut().zip(before) {
             self.fetch_late(argument, before);
         }
-        Ok((callee.return_type.clone(), ExprKind::Call(id, checked)))
+        Ok(checked)
     }
 
     fn builtin(
@@ -567,8 +663,12 @@ impl<'a> Checker<'a> {
         wanted: Option<&Type>,
     ) -> Result<(Type, ExprKind)> {
         let expected = match builtin {
-            Builtin::Length | Builtin::Sum | Builtin::ToF64 => 1,
-            Builtin::Push | Builtin::Repeat => 2,
+            Builtin::Length
+            | Builtin::Sum
+            | Builtin::ToF64
+            | Builtin::Present
+            | Builtin::CountMissing => 1,
+            Builtin::Push | Builtin::Repeat | Builtin::FillMissing | Builtin::ValueOr => 2,
         };
         count(span, expected, arguments)?;
         let (ty, first) = match builtin {
@@ -576,12 +676,44 @@ impl<'a> Checker<'a> {
             Builtin::Sum => {
                 let (array, element) = self.array_operand(&arguments[0], None)?;
                 if !matches!(element, Type::I64 | Type::F64) {
-                    let expected = "an array of I64 or F64";
-                    return Err(mismatch(expected, &array.ty, array.node.span));
+                    let span = array.node.span;
+                    return Err(match &element {
+                        Type::Option(value) if matches!(**value, Type::I64 | Type::F64) => {
+                            type_mismatch(&Type::Array(value.clone()), &array.ty, span)
+                        }
+                        _ => mismatch("an array of I64 or F64", &array.ty, span),
+                    });
                 }
                 (element, array)
             }
             Builtin::ToF64 => (Type::F64, self.operand(&arguments[0], &Type::I64)?),
+            Builtin::Present => {
+                let (array, value) = self.gaps_operand(&arguments[0])?;
+                (Type::Array(Arc::new(value)), array)
+            }
+            Builtin::CountMissing => (Type::I64, self.gaps_operand(&arguments[0])?.0),
+            Builtin::FillMissing | Builtin::ValueOr => {
+                let (mut first, value, ty) = if builtin == Builtin::FillMissing {
+                    let (array, value) = self.gaps_operand(&arguments[0])?;
+                    let ty = Type::Array(Arc::new(value.clone()));
+                    (array, value, ty)
+                } else {
+                    let wanted = wanted.map(|t| Type::Option(Arc::new(t.clone())));
+                    let option = self.expression(&arguments[0], wanted.as_ref())?;
+                    let Type::Option(value) = &option.ty else {
+                        return Err(mismatch("an Option", &option.ty, option.node.span));
+                    };
+                    let value = (**value).clone();
+                    (option, value.clone(), value)
+                };
+                let before = self.assignments;
+                let other = self.expression(&arguments[1], Some(&value))?;
+                require(&value, &other.ty, other.node.span)?;
+                let mut other = *other;
+                self.fetch_late(&mut first, before);
+                self.fetch_late(&mut other, self.assignments);
+                return Ok((ty, ExprKind::Builtin(builtin, vec![*first, other])));
+            }
             Builtin::Push => {
                 let (mut array, element) = self.array_operand(&arguments[0], wanted)?;
                 let before = self.assignments;
@@ -623,29 +755,44 @@ impl<'a> Checker<'a> {
         mut left: Box<Expr>,
         right: &'a ast::Expr,
     ) -> Result<(Type, ExprKind)> {
-        let element = numeric(&left)?;
-        if operator == Arithmetic::Remainder && element != Type::I64 {
-            let expected = "I64 or Array<I64>";
-            return Err(mismatch(expected, &left.ty, left.node.span));
+        let a = numeric(&left)?;
+        if operator == Arithmetic::Remainder && a.number != Type::I64 {
+            return Err(mismatch("I64", &left.ty, left.node.span));
         }
         let before = self.assignments;
-        let array = Type::Array(Arc::new(element.clone()));
-        let wanted = left.ty.is_shared().then_some(&array);
-        let mut right = self.expression(right, wanted)?;
-        if right.ty != element && right.ty != array {
-            let expected = match wanted.is_some() || right.ty.is_shared() {
-                true => format!("{element} or {array}"),
-                false => element.to_string(),
+        // `None` and `[]` on the right take their type from the left.
+        let wanted = match &right.kind {
+            ast::ExprKind::Array { elements, .. } => Numeric {
+                number: a.number.clone(),
+                optional: elements.iter().any(is_none),
+                array: true,
+            },
+            _ => Numeric {
+                number: a.number.clone(),
+                optional: true,
+                array: false,
+            },
+        };
+        let literal = matches!(&right.kind, ast::ExprKind::Array { .. });
+        let wanted = (!literal || is_undetermined(right)).then(|| wanted.ty());
+        let mut right = self.expression(right, wanted.as_ref())?;
+        let b = numeric(&right).ok().filter(|b| b.number == a.number);
+        let Some(b) = b else {
+            let number = &a.number;
+            let expected = match a.array || matches!(right.ty, Type::Array(_)) {
+                true => format!("{number} or Array<{number}>"),
+                false => number.to_string(),
             };
             return Err(mismatch(&expected, &right.ty, right.node.span));
-        }
+        };
         self.fetch_late(&mut left, before);
         self.fetch_late(&mut right, self.assignments);
-        let ty = match left.ty.is_shared() || right.ty.is_shared() {
-            true => array,
-            false => element,
+        let result = Numeric {
+            number: a.number,
+            optional: a.optional || b.optional,
+            array: a.array || b.array,
         };
-        Ok((ty, ExprKind::Arithmetic(operator, left, right)))
+        Ok((result.ty(), ExprKind::Arithmetic(operator, left, right)))
     }
 
     fn negate(&mut self, operand: &'a ast::Expr) -> Result<(Type, ExprKind)> {
@@ -702,6 +849,9 @@ impl<'a> Checker<'a> {
         let expected = match (comparison, &left.ty) {
             (Comparison::Equal | Comparison::NotEqual, Type::Unit) => Some("a comparable value"),
             (Comparison::Equal | Comparison::NotEqual, _) | (_, Type::I64 | Type::F64) => None,
+            (_, Type::Option(value)) if matches!(**value, Type::I64 | Type::F64) => {
+                return Err(type_mismatch(value, &left.ty, left.node.span));
+            }
             _ => Some("I64 or F64"),
         };
         if let Some(expected) = expected {
@@ -731,17 +881,65 @@ impl<'a> Checker<'a> {
     }
 }
 
-/// The type of the numbers in an operand of arithmetic: a number or an array.
-fn numeric(operand: &Expr) -> Result<Type> {
-    let element = match &operand.ty {
-        Type::Array(element) => &**element,
-        ty => ty,
+fn expr(e: &ast::Expr, ty: Type, kind: ExprKind) -> Box<Expr> {
+    let node = e.node;
+    Box::new(Expr { node, ty, kind })
+}
+
+fn is_none(e: &ast::Expr) -> bool {
+    matches!(&e.kind, ast::ExprKind::Name(name) if name.text == "None")
+}
+
+/// Whether an expression has no type of its own, such as `[]` or `None`.
+fn is_undetermined(e: &ast::Expr) -> bool {
+    match &e.kind {
+        ast::ExprKind::Array { elements, .. } => elements.iter().all(is_undetermined),
+        ast::ExprKind::Call(name, _) => matches!(&*name.text, "Ok" | "Err"),
+        _ => is_none(e),
+    }
+}
+
+/// The type of an operand of arithmetic.
+#[derive(Clone)]
+struct Numeric {
+    /// `I64` or `F64`.
+    number: Type,
+    /// Values may be missing.
+    optional: bool,
+    array: bool,
+}
+
+impl Numeric {
+    fn ty(&self) -> Type {
+        let mut ty = self.number.clone();
+        if self.optional {
+            ty = Type::Option(Arc::new(ty));
+        }
+        if self.array {
+            ty = Type::Array(Arc::new(ty));
+        }
+        ty
+    }
+}
+
+fn numeric(operand: &Expr) -> Result<Numeric> {
+    let (array, element) = match &operand.ty {
+        Type::Array(element) => (true, &**element),
+        ty => (false, ty),
     };
-    if !matches!(element, Type::I64 | Type::F64) {
+    let (optional, number) = match element {
+        Type::Option(value) => (true, &**value),
+        ty => (false, ty),
+    };
+    if !matches!(number, Type::I64 | Type::F64) {
         let expected = "I64, F64, or an array of them";
         return Err(mismatch(expected, &operand.ty, operand.node.span));
     }
-    Ok(element.clone())
+    Ok(Numeric {
+        number: number.clone(),
+        optional,
+        array,
+    })
 }
 
 fn literal(e: &ast::Expr) -> Result<(Type, ExprKind)> {

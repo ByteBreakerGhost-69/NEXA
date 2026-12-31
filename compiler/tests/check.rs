@@ -295,6 +295,8 @@ fn the_default_limits_also_protect_the_checker() {
             format!("{}{} a", "for i in 0..1 { ".repeat(62), " }".repeat(62)),
             format!("{}{} 0", "if b { ".repeat(62), " }".repeat(62)),
             deep(63, "[", "][0]"),
+            deep(31, "match Some(", ") { Some(k) => k, _ => 0 }"),
+            deep(31, "match Some(1) { Some(k) => ", ", _ => 0 }"),
             format!("[a]{}[0]", "[0..1]".repeat(253)),
             deep(36, "0 + 1 * -if true or b and 1 < 2 { ", " } else { a }"),
         ] {

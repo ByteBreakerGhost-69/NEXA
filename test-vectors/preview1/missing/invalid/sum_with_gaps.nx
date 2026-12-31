@@ -1,0 +1,5 @@
+module preview.sum_with_gaps;
+
+fn main() -> F64 {
+  sum([Some(1.0), None])
+}

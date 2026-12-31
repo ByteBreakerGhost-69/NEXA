@@ -87,5 +87,18 @@ See the due dates in `ADR/README.md`.
 - Schemas `ast`, `hir`, and `value` are version 0.2.
 - The interactive session remembers changes to variables.
 
+## Added in M3 slice 2
+- Records, enums, `Option`, `Result`, `match`, and `?` (PRD 02 section 4.5, PRD 03 section 3.4, PRD 04 section 4.2). This completes SEM-003, TYPE-014, and TYPE-015.
+- `NEXA-TYPE-0007` and the fixed limits `max_type_size` and `max_type_depth`.
+- `max_array_bytes` is now `max_data_bytes` and also counts records and cases.
+- Comparisons and results count the parts they look at. Before, a program could build a few shared arrays whose comparison or output would never end.
+- Five Preview 1 vectors. Schemas `ast`, `hir`, and `value` are version 0.3.
+
+## Added in M3 slice 3
+- Missing values in arithmetic and arrays, with `present`, `count_missing`, `fill_missing`, and `value_or` (PRD 03 section 3.5). Arrays of optional numbers store a buffer and a bitmap (ADR-008).
+- Type errors name the part that differs (TYPE-011).
+- An array literal takes its type from the first element that has one, so `[None, Some(1.0)]` needs no annotation.
+- Three Preview 1 vectors.
+
 ## Known issues not addressed
 `schemas/ir-envelope.schema.json` still lists HIR as a level, but cannot hold literal values or symbols. HIR uses its own schema; the envelope is to be revised for MIR in M6. M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `currency_implicit.nx` omits a return type; `NUM-006` is scheduled at M12.

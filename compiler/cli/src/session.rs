@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 use std::sync::atomic::AtomicBool;
 
-use nexa::ast::{Block, Expr, ExprKind, Item, Statement, StatementKind as AstStatement};
+use nexa::ast::{ArmBody, Block, Expr, ExprKind, Item, Statement, StatementKind as AstStatement};
 use nexa::hir::{StatementKind, Type};
 use nexa::{
     Diagnostic, Location, Options, Span, Value, check, execute, format, parse, printable, render,
@@ -33,6 +33,7 @@ pub const SHOWN_ELEMENTS: usize = 20;
 
 #[derive(Default)]
 pub struct Session {
+    /// Functions, records, and enums.
     functions: Vec<Definition>,
     /// Declarations and the statements that change variables, in order. They are
     /// evaluated again for every input, which gives the same values, because programs
@@ -103,30 +104,6 @@ struct Parts {
     has_value: bool,
     /// The variables that the expression at the end changes, and its text.
     tail: (BTreeSet<String>, String),
-}
-
-/// A value as text, with at most `most` elements of each array.
-pub fn show(value: &Value, most: usize) -> String {
-    match value {
-        Value::Unit => "()".to_string(),
-        Value::Bool(value) => value.to_string(),
-        Value::I64(value) => value.to_string(),
-        Value::F64(value) => format!("{value:?}"),
-        Value::String(value) => format!("\"{}\"", printable(value)),
-        Value::Array(array) => {
-            let length = array.len();
-            let shorten = length > most;
-            let first = if shorten { most / 2 } else { length };
-            let elements = (0..first).filter_map(|i| array.get(i));
-            let mut shown: Vec<_> = elements.map(|v| show(&v, most)).collect();
-            if shorten {
-                shown.push("...".into());
-                shown.extend(array.get(length - 1).map(|v| show(&v, most)));
-                return format!("[{}] ({length} elements)", shown.join(", "));
-            }
-            format!("[{}]", shown.join(", "))
-        }
-    }
 }
 
 /// Whether Enter should start a new line because a bracket is still open.
@@ -224,7 +201,10 @@ impl Session {
         if starts_with_word(code, "use") {
             return Err("error: imports are not available yet\n".into());
         }
-        if starts_with_word(code, "fn") {
+        if ["fn", "record", "enum"]
+            .iter()
+            .any(|w| starts_with_word(code, w))
+        {
             return self.define_functions("input", input);
         }
         self.run_statements(input, cancel)
@@ -274,7 +254,10 @@ impl Session {
             let (types, result) = (types.join(", "), &f.return_type);
             Reply::Note(format!("defined {}({types}) -> {result}", f.name))
         });
-        let replies = replies.collect();
+        let types = program.types.iter().map(|t| t.to_string());
+        let types = types.filter(|t| names.contains(t));
+        let types = types.map(|t| Reply::Note(format!("defined {t}")));
+        let replies = types.chain(replies).collect();
         self.functions = functions;
         self.functions.iter_mut().for_each(|d| d.is_new = false);
         Ok(replies)
@@ -298,7 +281,7 @@ impl Session {
             let (value, of) = self.value(&variables, &parts.body, parts.has_value, cancel)?;
             let (changes, tail) = parts.tail;
             if parts.has_value && (changes.is_empty() || of != Type::Unit) {
-                let shown = show(&value, SHOWN_ELEMENTS);
+                let shown = value.show(SHOWN_ELEMENTS);
                 replies.push(Reply::Value(shown, of.to_string()));
             }
             if !changes.is_empty() {
@@ -329,7 +312,7 @@ impl Session {
         let mut replies = Vec::new();
         for name in names {
             let (value, _) = self.value(variables, name, true, cancel)?;
-            let shown = show(&value, SHOWN_ELEMENTS);
+            let shown = value.show(SHOWN_ELEMENTS);
             replies.push(Reply::Note(format!("{name} = {shown}")));
         }
         Ok(replies)
@@ -431,16 +414,19 @@ fn module_header_end(text: &str, module: &nexa::ast::Module) -> usize {
     text[name..].find(';').map_or(text.len(), |i| name + i + 1)
 }
 
-/// Cuts functions out of `text`, each with the comments before it.
+/// Cuts functions, records, and enums out of `text`, each with the comments before it.
 fn functions_of(items: &[Item], text: &str, mut from: usize) -> Result<Vec<Definition>, String> {
     let mut functions = Vec::new();
     for item in items {
-        let Item::Function(f) = item else {
-            return Err("error: imports are not available yet\n".into());
+        let (node, name) = match item {
+            Item::Function(f) => (f.node, &f.name),
+            Item::Record(r) => (r.node, &r.name),
+            Item::Enum(e) => (e.node, &e.name),
+            Item::Import(_) => return Err("error: imports are not available yet\n".into()),
         };
-        let end = f.node.span.end;
+        let end = node.span.end;
         functions.push(Definition {
-            name: f.name.text.to_string(),
+            name: name.text.to_string(),
             text: text[from..end].trim().to_string(),
             is_new: true,
             ..Definition::default()
@@ -500,6 +486,7 @@ impl Changes {
                         self.expression(index);
                         array
                     }
+                    ExprKind::Member { object, .. } => object,
                     _ => target,
                 };
                 if let ExprKind::Name(name) = &target.kind {
@@ -536,7 +523,24 @@ impl Changes {
             ExprKind::Call(_, all) | ExprKind::Array { elements: all, .. } => {
                 all.iter().for_each(|e| self.expression(e));
             }
-            ExprKind::Unary(_, operand) => self.expression(operand),
+            ExprKind::Unary(_, operand) | ExprKind::Try(operand) => self.expression(operand),
+            ExprKind::Build(_, fields) => fields.iter().for_each(|f| self.expression(&f.1)),
+            ExprKind::Member {
+                object, arguments, ..
+            } => {
+                self.expression(object);
+                let arguments = arguments.iter().flatten();
+                arguments.for_each(|e| self.expression(e));
+            }
+            ExprKind::Match(value, arms) => {
+                self.expression(value);
+                for arm in arms {
+                    match &arm.body {
+                        ArmBody::Block(body) => self.block(body),
+                        ArmBody::Expression(body) => self.expression(body),
+                    }
+                }
+            }
             ExprKind::Binary(_, a, b) | ExprKind::Index(a, b) => {
                 self.expression(a);
                 self.expression(b);
@@ -673,6 +677,28 @@ mod tests {
             ask(s, "repeat(0, 21)"),
             ["[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ..., 0] (21 elements) Array<I64>"]
         );
+    }
+
+    #[test]
+    fn records_and_enums_can_be_defined() {
+        let s = &mut Session::default();
+        assert_eq!(ask(s, "record P { x: F64, n: I64 }"), ["defined P"]);
+        assert_eq!(
+            ask(s, "var p = P(n = 1, x = 2.0)"),
+            ["p = P(x = 2.0, n = 1)"]
+        );
+        assert_eq!(ask(s, "p.n = p.n + 1"), ["p = P(x = 2.0, n = 2)"]);
+        assert_eq!(ask(s, "enum E { A, B(I64) }"), ["defined E"]);
+        assert_eq!(ask(s, "[E.B(p.n), E.A]"), ["[E.B(2), E.A] Array<E>"]);
+        assert_eq!(ask(s, "Some(p)"), ["Some(P(x = 2.0, n = 2)) Option<P>"]);
+        let get = "fn get(e: E) -> I64 {\n  match e {\n    A => 0,\n    B(x) => x,\n  }\n}";
+        assert_eq!(ask(s, get), ["defined get(E) -> I64"]);
+        assert_eq!(ask(s, "get(E.B(7))"), ["7 I64"]);
+        assert!(fail(s, "enum E { A }").contains("NEXA-NAME-0001"));
+        assert!(fail(s, "Err(1)?").contains("NEXA-TYPE-0006"));
+        let program = s.program().unwrap();
+        let value = execute(program.as_bytes(), &Options::default());
+        assert_eq!(value, Ok(Value::I64(7)), "{program}");
     }
 
     #[test]

@@ -64,13 +64,27 @@ Checking reports one error: a duplicate function first, then an unknown import, 
 Variables and arrays, M3 slice 1:
 - Assigning to anything but a `var` variable is `NEXA-BIND-0001` at its name. The new value must have the variable's type.
 - `Array<T>` holds elements of one type `T`, which may be an array but not `Unit`. An unknown type name is `NEXA-NAME-0001`.
-- `[]` takes its type from the place that requires one: an annotation, parameter, return type, assignment, element, or the other operand to its left. Without such a place it is `NEXA-TYPE-0006`. The elements of any other literal must have the type of the first one, or the required type.
+- `[]` takes its type from the place that requires one: an annotation, parameter, field, return type, assignment, element, or the other operand to its left. Without such a place it is `NEXA-TYPE-0006`. The elements of any other literal must have the required type or, without one, the type of the first element that has a type of its own.
 - `+`, `-`, `*`, and `/` also take two arrays of `I64` or of `F64`, or such an array and a single value of its element type; `%` does so for `I64`. Unary `-` takes an array of numbers. `==` and `!=` take two arrays of one type. `<` and the other orderings do not take arrays.
 - An index and the bounds of a slice are `I64`. `for x in e` needs an array.
 - The functions of PRD 03 section 3.3 can be called from every module. A function of the module with the same name replaces them.
 - The block of an `if` without `else` has type `Unit`. So does an `if` with `else` that ends a statement without a semicolon; any other value there is `NEXA-TYPE-0001`, because it would be lost.
 
-The types in all function signatures are resolved before the first function body is checked.
+Records, enums, `Option`, and `Result`, M3 slice 2:
+- Records and enums are distinct types, even with equal contents. Functions, records, and enums share their names; a repeat, or a repeated field or case, is `NEXA-DECL-0001`. `Array`, `Option`, and `Result` cannot be defined again.
+- A type cannot contain itself, not even in an array: `NEXA-TYPE-0001`. Nothing can hold `Unit`.
+- A record is built with the name of every field: `P(x = 1.0, y = 2.0)`. A missing field is `NEXA-TYPE-0001`, an unknown one `NEXA-NAME-0001`.
+- A case is written with its enum, as in `E.A`, and without it in patterns. A variable hides an enum of the same name.
+- `None`, `Ok`, and `Err` take their type from the place that requires one, like `[]`; otherwise they are `NEXA-TYPE-0006`. `Some(x)` needs no such place.
+- `match` takes an `Option`, a `Result`, or an enum. Its arms must cover every case, and an arm that can never run is an error; both are `NEXA-TYPE-0007`. All arms have the type of the first one.
+- `e?` is allowed for an `Option` in a function that returns an `Option`, and for a `Result` in a function that returns a `Result` with the same error type.
+
+Missing values, M3 slice 3:
+- The operands of arithmetic may also be `Option<I64>`, `Option<F64>`, or arrays of them. The result is an `Option`, or an array of `Option`, if an operand is.
+- An `Option<T>` is never accepted where `T` is required, nor `T` where `Option<T>` is. `sum` and `<` therefore reject values that may be missing.
+- When two types differ only inside, the message names the part that differs and, for a missing value, what to do (TYPE-011).
+
+The definitions of all types are resolved first, then all function signatures, and then the function bodies in source order.
 
 ## 5. Unit and currency distinction
 Physical/economic dimensions such as time may be composed under the bounded unit algebra. Currency is a domain identity with code and valuation context, not a physical dimension. USD and IDR are distinct currency types. Conversion requires an explicit dated exchange-rate observation with source and direction. A currency mismatch diagnostic must say **incompatible currencies**, not incompatible dimensions.

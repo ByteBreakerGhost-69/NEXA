@@ -5,7 +5,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::diagnostic::{Code, Diagnostic, ExceededLimit, Location, Stage};
 use crate::hir::Program;
-use crate::interpret::{self, Value};
+use crate::interpret;
+use crate::value::Value;
 use crate::{Options, RunLimits, check, parse};
 
 type Result<T> = std::result::Result<T, Box<Diagnostic>>;

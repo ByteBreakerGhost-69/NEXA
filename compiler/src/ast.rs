@@ -8,7 +8,7 @@ use crate::diagnostic::Span;
 use crate::json;
 
 /// Version of `schemas/ast.schema.json` that [`Module::to_json`] follows.
-pub const SCHEMA_VERSION: &str = "0.2";
+pub const SCHEMA_VERSION: &str = "0.3";
 
 /// Identity and position of a node. IDs are assigned in parse order, so the same
 /// source and grammar version always produce the same IDs.
@@ -47,6 +47,33 @@ pub struct Module<'a> {
 pub enum Item<'a> {
     Import(Import<'a>),
     Function(Function<'a>),
+    Record(Record<'a>),
+    Enum(Enum<'a>),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Record<'a> {
+    pub node: Node,
+    pub name: Name<'a>,
+    pub fields: Vec<Parameter<'a>>,
+    /// Only the formatter uses this.
+    pub trailing_comma: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Enum<'a> {
+    pub node: Node,
+    pub name: Name<'a>,
+    pub cases: Vec<Case<'a>>,
+    /// Only the formatter uses this.
+    pub trailing_comma: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Case<'a> {
+    pub node: Node,
+    pub name: Name<'a>,
+    pub types: Vec<TypeName<'a>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -95,7 +122,7 @@ pub enum StatementKind<'a> {
         annotation: Option<TypeName<'a>>,
         value: Box<Expr<'a>>,
     },
-    /// The target is a name, or an index into a name.
+    /// The target is a name, an index into a name, or a field of a name.
     Assign {
         target: Box<Expr<'a>>,
         value: Box<Expr<'a>>,
@@ -150,6 +177,39 @@ pub enum ExprKind<'a> {
         start: Box<Expr<'a>>,
         end: Box<Expr<'a>>,
     },
+    /// A call with the name of every argument, which builds a record.
+    Build(Name<'a>, Vec<(Name<'a>, Expr<'a>)>),
+    /// `value.name`, or a case of an enum with its values.
+    Member {
+        object: Box<Expr<'a>>,
+        name: Name<'a>,
+        arguments: Option<Vec<Expr<'a>>>,
+    },
+    /// `value?`
+    Try(Box<Expr<'a>>),
+    Match(Box<Expr<'a>>, Vec<Arm<'a>>),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Arm<'a> {
+    pub node: Node,
+    pub pattern: Pattern<'a>,
+    pub body: ArmBody<'a>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum ArmBody<'a> {
+    Block(Box<Block<'a>>),
+    Expression(Box<Expr<'a>>),
+}
+
+/// Without a name, the pattern is `_` and fits every case.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pattern<'a> {
+    pub node: Node,
+    pub name: Option<Name<'a>>,
+    /// The new variables; `None` stands for `_`.
+    pub binders: Vec<Option<Name<'a>>>,
 }
 
 impl Module<'_> {
@@ -168,6 +228,29 @@ impl Module<'_> {
                 out.push('}');
             }
             Item::Function(f) => function(out, f),
+            Item::Record(r) => {
+                open(out, "Record", r.node);
+                out.push_str(",\"name\":");
+                name(out, &r.name);
+                out.push_str(",\"fields\":");
+                json::array(out, &r.fields, parameter);
+                out.push('}');
+            }
+            Item::Enum(e) => {
+                open(out, "Enum", e.node);
+                out.push_str(",\"name\":");
+                name(out, &e.name);
+                out.push_str(",\"cases\":");
+                json::array(out, &e.cases, |out, c| {
+                    open(out, "Case", c.node);
+                    out.push_str(",\"name\":");
+                    name(out, &c.name);
+                    out.push_str(",\"types\":");
+                    json::array(out, &c.types, type_name);
+                    out.push('}');
+                });
+                out.push('}');
+            }
         });
         out.push_str(",\"comments\":");
         json::array(out, &self.comments, |out, s| span(out, *s));
@@ -219,19 +302,39 @@ fn type_name(out: &mut String, t: &TypeName) {
     out.push('}');
 }
 
+fn parameter(out: &mut String, p: &Parameter) {
+    open(out, "Parameter", p.node);
+    out.push_str(",\"name\":");
+    name(out, &p.name);
+    out.push_str(",\"type\":");
+    type_name(out, &p.type_name);
+    out.push('}');
+}
+
+fn arm(out: &mut String, arm: &Arm) {
+    open(out, "Arm", arm.node);
+    out.push_str(",\"pattern\":");
+    open(out, "Pattern", arm.pattern.node);
+    out.push_str(",\"name\":");
+    optional(out, arm.pattern.name.as_ref(), name);
+    out.push_str(",\"binders\":");
+    json::array(out, &arm.pattern.binders, |out, b| {
+        optional(out, b.as_ref(), name)
+    });
+    out.push_str("},\"body\":");
+    match &arm.body {
+        ArmBody::Block(b) => block(out, b),
+        ArmBody::Expression(e) => expression(out, e),
+    }
+    out.push('}');
+}
+
 fn function(out: &mut String, f: &Function) {
     open(out, "Function", f.node);
     out.push_str(",\"name\":");
     name(out, &f.name);
     out.push_str(",\"parameters\":");
-    json::array(out, &f.parameters, |out, p| {
-        open(out, "Parameter", p.node);
-        out.push_str(",\"name\":");
-        name(out, &p.name);
-        out.push_str(",\"type\":");
-        type_name(out, &p.type_name);
-        out.push('}');
-    });
+    json::array(out, &f.parameters, parameter);
     out.push_str(",\"return_type\":");
     type_name(out, &f.return_type);
     out.push_str(",\"body\":");
@@ -387,6 +490,46 @@ fn expression(out: &mut String, e: &Expr) {
             expression(out, array);
             out.push_str(",\"index\":");
             expression(out, index);
+        }
+        ExprKind::Build(record, fields) => {
+            open(out, "Build", e.node);
+            out.push_str(",\"record\":");
+            name(out, record);
+            out.push_str(",\"fields\":");
+            json::array(out, fields, |out, (field, value)| {
+                out.push_str("{\"name\":");
+                name(out, field);
+                out.push_str(",\"value\":");
+                expression(out, value);
+                out.push('}');
+            });
+        }
+        ExprKind::Member {
+            object,
+            name: member,
+            arguments,
+        } => {
+            open(out, "Member", e.node);
+            out.push_str(",\"object\":");
+            expression(out, object);
+            out.push_str(",\"name\":");
+            name(out, member);
+            out.push_str(",\"arguments\":");
+            optional(out, arguments.as_ref(), |out, all| {
+                json::array(out, all, expression);
+            });
+        }
+        ExprKind::Try(operand) => {
+            open(out, "Try", e.node);
+            out.push_str(",\"operand\":");
+            expression(out, operand);
+        }
+        ExprKind::Match(value, arms) => {
+            open(out, "Match", e.node);
+            out.push_str(",\"value\":");
+            expression(out, value);
+            out.push_str(",\"arms\":");
+            json::array(out, arms, arm);
         }
         ExprKind::Slice { array, start, end } => {
             open(out, "Slice", e.node);

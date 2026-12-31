@@ -1,6 +1,6 @@
 //! Grammar, position, limit, and serialization rules of PRD 02.
 
-use nexa::ast::{Block, Expr, ExprKind, Function, Item, StatementKind};
+use nexa::ast::{ArmBody, Block, Expr, ExprKind, Function, Item, StatementKind};
 use nexa::{Code, Diagnostic, Limits, Location, Options, Span, parse};
 
 fn function(body: &str) -> String {
@@ -44,6 +44,25 @@ fn group(e: &Expr) -> String {
         ExprKind::Slice { array, start, end } => {
             format!("({} from {} to {})", group(array), group(start), group(end))
         }
+        ExprKind::Try(x) => format!("({} ?)", group(x)),
+        ExprKind::Member {
+            object,
+            name,
+            arguments,
+        } => {
+            let arguments = arguments
+                .as_ref()
+                .map(|a| a.iter().map(group).collect::<Vec<_>>());
+            let arguments = arguments.map_or(String::new(), |a| format!("({})", a.join(", ")));
+            format!("({} . {}{arguments})", group(object), name.text)
+        }
+        ExprKind::Build(name, fields) => {
+            let fields = fields
+                .iter()
+                .map(|(n, v)| format!("{}: {}", n.text, group(v)));
+            format!("{}{{{}}}", name.text, fields.collect::<Vec<_>>().join(", "))
+        }
+        ExprKind::Match(value, arms) => format!("match {} [{}]", group(value), arms.len()),
     }
 }
 
@@ -82,6 +101,16 @@ fn operators_group_by_precedence_and_to_the_left() {
         ("if a { } else { } b", "b"),
         ("if a { } else { } [1][0] == c", "(((if at 1) at 0) == c)"),
         ("for a in b { } [1][0]", "([1] at 0)"),
+        ("-a.b[0].c? * d", "((- ((((a . b) at 0) . c) ?)) * d)"),
+        ("E.A(1, b).c", "((E . A(1, b)) . c)"),
+        ("Some(1)?", "(Some(1) ?)"),
+        ("None", "None"),
+        ("P(a = 1, b = c == d)", "P{a: 1, b: (c == d)}"),
+        ("g(a == 1, b)", "g((a == 1), b)"),
+        ("match a { _ => 1 } + 2", "(match a [1] + 2)"),
+        ("match a { _ => 1, } b", "b"),
+        ("match a { Some(x) => { x }, None => 1 }", "match a [2]"),
+        ("if a { } else { }.b", "(if . b)"),
     ] {
         tail_of(&function(source), |_, e| assert_eq!(group(e), expected));
     }
@@ -172,6 +201,22 @@ fn malformed_syntax_is_rejected_at_the_right_token() {
         ("f(a) = 2;", "="),
         ("a[0][1] = 2;", "="),
         ("a[0..1] = b;", "="),
+        ("a.b.c = 2;", "="),
+        ("a.b(1) = 2;", "="),
+        ("a.1;", "1"),
+        ("a.;", ";"),
+        ("P(a = 1, 2)", ")"),
+        ("P(1, a = 2)", "="),
+        ("P((a) = 2)", "="),
+        ("match a { }", "}"),
+        ("match a { 1 => 2 }", "1"),
+        ("match a { Some(1) => 2 }", "1"),
+        ("match a { Some() => 2 }", ")"),
+        ("match a { A.B => 2 }", "."),
+        ("match a { A => 1 B => 2 }", "B"),
+        ("let _ = 1;", "_"),
+        ("let Some = 1;", "Some"),
+        ("a ? b : c", "b"),
         ("[1, , 2]", ","),
         ("[1 2]", "2"),
         ("[,]", ","),
@@ -189,6 +234,13 @@ fn malformed_syntax_is_rejected_at_the_right_token() {
     }
     assert_rejected("fn f() -> I64 { 1 }", Code::Parse, "fn");
     assert_rejected("module t; let", Code::Parse, "let");
+    assert_rejected("module t; record R { }", Code::Parse, "}");
+    assert_rejected("module t; record R { a }", Code::Parse, "}");
+    assert_rejected("module t; record R { a: I64 b: I64 }", Code::Parse, "b");
+    assert_rejected("module t; enum E { }", Code::Parse, "}");
+    assert_rejected("module t; enum E { A() }", Code::Parse, ")");
+    assert_rejected("module t; enum E { Some }", Code::Parse, "Some");
+    assert_rejected("module t; fn None() -> I64 { 1 }", Code::Parse, "None");
     assert_rejected("module t; fn f(a: I64,) -> I64 { 1 }", Code::Parse, ")");
     assert_rejected("module t; fn f(a) -> I64 { 1 }", Code::Parse, ")");
     assert_rejected("module t; fn f() { 1 }", Code::Parse, "{");
@@ -203,7 +255,7 @@ fn malformed_tokens_are_rejected_with_their_full_span() {
     assert_rejected(&function("\"a\\q\""), lex, "\\q");
     assert_rejected("module t; fn f() -> I64 { \"ab\n }", lex, "\"ab");
     assert_rejected("module t; fn f() -> I64 { \"ab\\", lex, "\"ab\\");
-    assert_rejected(&function("a ? b"), lex, "?");
+    assert_rejected(&function("a $ b"), lex, "$");
     assert_rejected(&function("_a"), lex, "_");
     assert_rejected("\u{feff}module t;", lex, "\u{feff}");
 }
@@ -211,8 +263,7 @@ fn malformed_tokens_are_rejected_with_their_full_span() {
 #[test]
 fn deferred_words_are_reported_as_unsupported() {
     for word in [
-        "async", "await", "with", "contract", "while", "break", "continue", "type", "record",
-        "enum", "intent", "match", "Some", "None", "Ok", "Err",
+        "async", "await", "with", "contract", "while", "break", "continue", "type", "intent",
     ] {
         assert_rejected(&function(word), Code::UnsupportedFeature, word);
     }
@@ -440,6 +491,25 @@ fn spans_nest() {
                 expr(span, start);
                 expr(span, end);
             }
+            ExprKind::Try(x) => expr(span, x),
+            ExprKind::Build(_, fields) => fields.iter().for_each(|f| expr(span, &f.1)),
+            ExprKind::Member {
+                object, arguments, ..
+            } => {
+                expr(span, object);
+                arguments.iter().flatten().for_each(|a| expr(span, a));
+            }
+            ExprKind::Match(value, arms) => {
+                expr(span, value);
+                for arm in arms {
+                    inside(span, arm.node.span);
+                    inside(arm.node.span, arm.pattern.node.span);
+                    match &arm.body {
+                        ArmBody::Block(b) => block(arm.node.span, b),
+                        ArmBody::Expression(e) => expr(arm.node.span, e),
+                    }
+                }
+            }
             _ => {}
         }
     }
@@ -482,6 +552,7 @@ fn spans_nest() {
     let source = function(
         "let é = (1 + 2) * g(-a); for i in (0)..9 { if a { return; } else { a; }; } \
          var v = [(a), -1]; v[(a)] = v[0..1][0]; if a { } for x in [a] { } \
+         v.f = P(x = (a), y = E.C(a)?); match (a) { Some(_) => (a), A => { a }, _ => 1 } \
          if a { } else { } ((a) + 1)",
     );
     tail_of(&source, |f, _| block(f.node.span, &f.body));

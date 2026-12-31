@@ -6,6 +6,7 @@ use std::sync::atomic::AtomicBool;
 
 mod array;
 pub mod ast;
+mod bits;
 mod check;
 pub mod diagnostic;
 mod execute;
@@ -17,16 +18,17 @@ mod last_use;
 mod lex;
 mod parse;
 mod report;
+mod value;
 
 pub use array::Array;
 pub use check::check;
 pub use diagnostic::{Code, Diagnostic, Location, Span, Stage};
 pub use execute::execute;
 pub use format::format;
-pub use interpret::{VALUE_SCHEMA_VERSION, Value};
 pub use json::string as write_json_string;
 pub use parse::parse;
 pub use report::{printable, render};
+pub use value::{Composite, VALUE_SCHEMA_VERSION, Value};
 
 pub const GRAMMAR_VERSION: &str = "0.2";
 pub const PARSER_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -65,8 +67,8 @@ pub struct RunLimits {
     pub max_call_depth: u64,
     pub max_evaluation_depth: u64,
     pub max_variables: u64,
-    /// Bounds the memory of all arrays that exist at the same time.
-    pub max_array_bytes: u64,
+    /// Bounds the memory of all arrays, records, and cases that exist at the same time.
+    pub max_data_bytes: u64,
 }
 
 impl Default for RunLimits {
@@ -77,7 +79,7 @@ impl Default for RunLimits {
             max_call_depth: 10_000,
             max_evaluation_depth: 100_000,
             max_variables: 10_000_000,
-            max_array_bytes: 1 << 30,
+            max_data_bytes: 1 << 30,
         }
     }
 }

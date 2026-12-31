@@ -3,7 +3,7 @@
 Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not listed are `NOT_STARTED`. For requirements about documents, `ASSUMED` means reviewed but not covered by an automated check.
 
 **M1:** exited on 2026-12-20; see `M1_EXIT_RECORD.md`. **M0:** exited on 2026-12-20; see `M0_EXIT_RECORD.md`.
-**M2 and the MVP:** completed on 2026-12-20; see `M2_EXIT_RECORD.md`. **M3:** in progress under ADR-016; slice 1, `var` and arrays, is implemented. **Next:** M3 slice 2, `Option`, `Result`, `match`, records, and enums.
+**M2 and the MVP:** completed on 2026-12-20; see `M2_EXIT_RECORD.md`. **M3:** in progress under ADR-016; slices 1 to 3 are implemented: `var` and arrays; `Option`, `Result`, `match`, records, and enums; missing values. **Next:** M3 slice 4, units, currencies, and probabilities.
 
 | Requirement ID | Implementation status | Verification/evidence status | Source files | Test/evidence references | Command execution | Last checked | Notes/limitations |
 |---|---|---|---|---|---|---|---|
@@ -42,26 +42,30 @@ Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not list
 | ARCH-001 | IMPLEMENTED | TESTED | PRD 24 | `tools/governance_check.py` | RUN | 2026-12-20 | — |
 | FR-C-001 | IMPLEMENTED | TESTED | `schemas/`, `compiler/src/main.rs` | `tools/schema_check.py`, `tools/governance_check.py` | RUN | 2026-12-20 | Compiler output names its schema versions. |
 | FR-C-002 | IMPLEMENTED | TESTED | PRD 05, this file | `tools/governance_check.py` | RUN | 2026-12-20 | — |
-| TYPE-001 | IMPLEMENTED | TESTED | `compiler/src/check.rs` | `check.rs`, `corpus.rs` | RUN | 2026-12-20 | — |
-| TYPE-002 | IMPLEMENTED | TESTED | `compiler/src/check.rs` | `check.rs`, `corpus.rs` | RUN | 2026-12-20 | There are no implicit conversions at all. |
-| SEM-009 | IMPLEMENTED | TESTED | `compiler/src/check.rs` | `MVP-BIND-*` vectors, `check.rs` | RUN | 2026-12-26 | Assignment to a `let` is `NEXA-BIND-0001` since grammar v0.2. |
+| TYPE-001 | IMPLEMENTED | TESTED | `compiler/src/check/` | `check.rs`, `corpus.rs` | RUN | 2026-12-20 | — |
+| TYPE-002 | IMPLEMENTED | TESTED | `compiler/src/check/` | `check.rs`, `corpus.rs` | RUN | 2026-12-20 | There are no implicit conversions at all. |
+| SEM-009 | IMPLEMENTED | TESTED | `compiler/src/check/` | `MVP-BIND-*` vectors, `check.rs` | RUN | 2026-12-26 | Assignment to a `let` is `NEXA-BIND-0001` since grammar v0.2. |
 | IR-001 | IMPLEMENTED | TESTED | `compiler/src/hir.rs` | `tools/schema_check.py` | RUN | 2026-12-26 | Schemas `ast` and `hir`, version 0.2. |
 | SEM-001 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs` | `MVP-EXEC-ORDER-*`, `run.rs`, `oracle.rs` | RUN | 2026-12-20 | — |
 | SEM-002 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs` | `MVP-ARITH-*`, `run.rs`, `oracle.rs` | RUN | 2026-12-20 | — |
-| SEM-003 | IN_PROGRESS | TESTED | `compiler/src/interpret.rs` | `run.rs` | RUN | 2026-12-20 | MVP part done: typed run-time errors. The rest, which needs `Option` and `Result`, is due in M3. |
+| SEM-003 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs`, `compiler/src/check/cases.rs` | `run.rs`, `cases.rs` | RUN | 2027-01-01 | Absence is `Option`, a failure with a reason is `Result`, and run-time errors are typed diagnostics. |
 | SEM-007 | IMPLEMENTED | TESTED | `compiler/src/execute.rs` | `MVP-ICE-001`, `corpus.rs` | RUN | 2026-12-20 | A panic becomes `NEXA-INTERNAL-0001`. Running out of memory still ends the process. |
 | NUM-001 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs` | `MVP-NUM-*`, `run.rs`, `oracle.rs` | RUN | 2026-12-20 | — |
 | RT-001 | IMPLEMENTED | TESTED | `compiler/src/interpret.rs` | `corpus.rs`, `oracle.rs` | RUN | 2026-12-20 | See the backend comparison below. |
 | MVP-002 | IMPLEMENTED | TESTED | `compiler/src/lex.rs` | `MVP-FEATURE-INVALID-001`, `syntax.rs` | RUN | 2026-12-20 | — |
-| IR-004 | IMPLEMENTED | TESTED | `compiler/src/check.rs` | CI job `offline` | RUN | 2026-12-20 | — |
+| IR-004 | IMPLEMENTED | TESTED | `compiler/src/check/` | CI job `offline` | RUN | 2026-12-20 | — |
 | ARCH-002 | IMPLEMENTED | TESTED | `compiler/` | CI job `offline` | RUN | 2026-12-20 | — |
 | FR-C-003 | IMPLEMENTED | TESTED | `compiler/` | CI job `offline` | RUN | 2026-12-20 | — |
 | FR-C-006 | IMPLEMENTED | TESTED | Vector registry, PRD 33 | `tools/governance_check.py` | RUN | 2026-12-20 | — |
 | MVP-001 | IMPLEMENTED | TESTED | Vector registry | `tools/governance_check.py`, `corpus.rs` | RUN | 2026-12-20 | — |
-| SEM-010 | IMPLEMENTED | TESTED | `compiler/src/check.rs`, `compiler/src/last_use.rs` | `arrays.rs`, `array_oracle.rs`, `P1-VAR-*` vectors | RUN | 2026-12-26 | — |
-| TYPE-013 | IMPLEMENTED | TESTED | `compiler/src/check.rs`, `compiler/src/array.rs` | `arrays.rs`, `array_oracle.rs`, `P1-ARRAY-*` vectors | RUN | 2026-12-26 | — |
-| RT-006 | IMPLEMENTED | TESTED | `compiler/src/array.rs`, `compiler/src/interpret.rs` | `each_limit_allows_its_value_and_rejects_one_more`, `array_memory_is_released_and_bounded` | RUN | 2026-12-26 | The count follows from lengths. The system may use up to about twice as much while an array grows. |
+| SEM-010 | IMPLEMENTED | TESTED | `compiler/src/check/`, `compiler/src/last_use.rs` | `arrays.rs`, `array_oracle.rs`, `P1-VAR-*` vectors | RUN | 2026-12-26 | — |
+| TYPE-013 | IMPLEMENTED | TESTED | `compiler/src/check/`, `compiler/src/array.rs` | `arrays.rs`, `array_oracle.rs`, `P1-ARRAY-*` vectors | RUN | 2026-12-26 | — |
+| RT-006 | IMPLEMENTED | TESTED | `compiler/src/array.rs`, `compiler/src/interpret.rs` | `each_limit_allows_its_value_and_rejects_one_more`, `array_memory_is_released_and_bounded`, `types_and_shared_values_stay_bounded` | RUN | 2026-12-26 | The count follows from lengths. The system may use up to about twice as much while an array grows. |
+| TYPE-014 | IMPLEMENTED | TESTED | `compiler/src/check/cases.rs` | `cases.rs`, `P1-CASE-*` vectors | RUN | 2027-01-01 | — |
+| TYPE-015 | IMPLEMENTED | TESTED | `compiler/src/check/types.rs` | `cases.rs`, `P1-CASE-*` vectors | RUN | 2027-01-01 | — |
 | QA-002 | IMPLEMENTED | TESTED | `tools/run_checks.py` | CI artifacts `check-report-*` | RUN | 2026-12-20 | GitHub deletes artifacts after its retention period. |
+| TYPE-006 | IMPLEMENTED | TESTED | `compiler/src/array.rs`, `compiler/src/bits.rs` | `missing.rs`, `P1-MISSING-*` vectors | RUN | 2027-01-01 | — |
+| TYPE-011 | IMPLEMENTED | TESTED | `compiler/src/check/mod.rs` | `missing.rs` | RUN | 2027-01-01 | Follows arrays, `Option`, and `Result` to the part that differs. There are no user-written generics or refinements yet. |
 
 ## Interpreter evidence
 - 1,000,000 random well-typed programs gave the same value, or the same error at the same place, as a second evaluator in `compiler/tests/oracle.rs` (`NEXA_FUZZ_ITERATIONS=1000000`, `NEXA_FUZZ_SEED=2026`). The second evaluator has the same author.

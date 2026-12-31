@@ -375,6 +375,7 @@ fn wrong_types_are_rejected() {
             ("[1][\"\"]", "\"\""),
             ("[1][0..true][0]", "true"),
             ("sum([1, 2] * 2.0)", "2.0"),
+            ("sum([1, 2] + [1.0])", "[1.0]"),
             ("sum([true])", "[true]"),
             ("sum([[1]])", "[[1]]"),
             ("sum(1)", "(|1"),
@@ -401,7 +402,6 @@ fn wrong_types_are_rejected() {
         Stage::TypeCheck,
         &[
             ("[1, 2.0][0]", "2.0"),
-            ("sum([1, 2] + [1.0])", "1.0"),
             ("var a = [1]; a[0] = 2.0; 0", "2.0"),
             ("grow([1.0]); 0", "1.0"),
             ("var a = 1; a = 2.0; 0", "2.0"),
@@ -414,7 +414,7 @@ fn wrong_types_are_rejected() {
             ("let a = []; 0", "[]"),
             ("length([])", "[]"),
             ("[] == [1]; 0", "[]"),
-            ("[[], [1]]; 0", "[]"),
+            ("[[], []]; 0", "[|[]"),
             ("for x in [] { } 0", "[]"),
         ],
     );
@@ -455,7 +455,7 @@ fn only_var_variables_change() {
 fn array_memory_is_released_and_bounded() {
     let limits = |bytes| Options {
         run_limits: RunLimits {
-            max_array_bytes: bytes,
+            max_data_bytes: bytes,
             ..RunLimits::default()
         },
         ..Options::default()
@@ -482,7 +482,7 @@ fn array_memory_is_released_and_bounded() {
             ..Options::default()
         };
         let d = execute(main_of("I64", body).as_bytes(), &options).expect_err(body);
-        assert_eq!(d.limit.expect("a limit").name, "max_array_bytes", "{body}");
+        assert_eq!(d.limit.expect("a limit").name, "max_data_bytes", "{body}");
     }
 }
 

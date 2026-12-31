@@ -1,0 +1,28 @@
+module preview.countries;
+
+record Country { name: String, population: F64, gdp: F64 }
+
+fn income(c: Country) -> F64 { c.gdp / c.population }
+
+fn richest(all: Array<Country>) -> Option<Country> {
+  var best: Option<Country> = None;
+  for c in all {
+    let better = match best {
+      None => true,
+      Some(b) => income(c) > income(b),
+    };
+    if better { best = Some(c); }
+  }
+  best
+}
+
+fn main() -> String {
+  let all = [
+    Country(name = "A", population = 10.0, gdp = 300.0),
+    Country(name = "B", population = 5.0, gdp = 200.0),
+  ];
+  match richest(all) {
+    Some(c) => c.name,
+    None => "none",
+  }
+}

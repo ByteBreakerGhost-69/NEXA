@@ -1,0 +1,13 @@
+{
+  "vector_id": "P1-MISSING-VALID-002",
+  "input": "test-vectors/preview1/missing/valid/nan_is_not_missing.nx",
+  "tier": "PREVIEW_1",
+  "category": "execution",
+  "expected_outcome": "ACCEPT",
+  "expected_diagnostic_code": null,
+  "expected": {
+    "program_result": 12,
+    "artifact_emitted": true
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

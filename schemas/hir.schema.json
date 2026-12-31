@@ -1,12 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nexa.invalid/schemas/hir-0.2.schema.json",
+  "$id": "https://nexa.invalid/schemas/hir-0.3.schema.json",
   "title": "NEXA HIR, typed and resolved program",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "level",
     "module",
+    "types",
     "functions"
   ],
   "properties": {
@@ -22,6 +23,12 @@
       "items": {
         "$ref": "#/$defs/function"
       }
+    },
+    "types": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/definition"
+      }
     }
   },
   "$defs": {
@@ -36,8 +43,9 @@
       "maxItems": 2
     },
     "type": {
+      "description": "A type as it is written, such as Array<Option<F64>> or the name of a record.",
       "type": "string",
-      "pattern": "^(Unit|(Array<)*(Bool|I64|F64|String)>*)$"
+      "minLength": 1
     },
     "local": {
       "type": "object",
@@ -296,6 +304,7 @@
             "span",
             "local",
             "index",
+            "field",
             "value"
           ],
           "properties": {
@@ -325,6 +334,18 @@
             },
             "value": {
               "$ref": "#/$defs/expression"
+            },
+            "field": {
+              "description": "Position of the field that changes.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              ]
             }
           }
         },
@@ -613,12 +634,7 @@
               "$ref": "#/$defs/span"
             },
             "type": {
-              "enum": [
-                "I64",
-                "F64",
-                "Array<I64>",
-                "Array<F64>"
-              ]
+              "$ref": "#/$defs/type"
             },
             "operands": {
               "type": "array",
@@ -691,12 +707,7 @@
               "$ref": "#/$defs/span"
             },
             "type": {
-              "enum": [
-                "I64",
-                "F64",
-                "Array<I64>",
-                "Array<F64>"
-              ]
+              "$ref": "#/$defs/type"
             },
             "operands": {
               "type": "array",
@@ -730,10 +741,7 @@
               "$ref": "#/$defs/span"
             },
             "type": {
-              "enum": [
-                "I64",
-                "Array<I64>"
-              ]
+              "$ref": "#/$defs/type"
             },
             "operands": {
               "type": "array",
@@ -851,13 +859,8 @@
               "$ref": "#/$defs/type"
             },
             "function": {
-              "enum": [
-                "length",
-                "push",
-                "repeat",
-                "sum",
-                "to_f64"
-              ]
+              "type": "string",
+              "minLength": 1
             },
             "operands": {
               "type": "array",
@@ -968,8 +971,257 @@
               "maxItems": 3
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "case",
+            "positions",
+            "operands"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Construct"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "$ref": "#/$defs/type"
+            },
+            "case": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "positions": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "operands": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expression"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "field",
+            "operands"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Field"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "$ref": "#/$defs/type"
+            },
+            "field": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "operands": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expression"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "operands"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Try"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "$ref": "#/$defs/type"
+            },
+            "operands": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expression"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "value",
+            "arms"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Match"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "$ref": "#/$defs/type"
+            },
+            "value": {
+              "$ref": "#/$defs/expression"
+            },
+            "arms": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "case",
+                  "binders",
+                  "body"
+                ],
+                "properties": {
+                  "case": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    ]
+                  },
+                  "binders": {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      ]
+                    }
+                  },
+                  "body": {
+                    "$ref": "#/$defs/block"
+                  }
+                }
+              },
+              "minItems": 1
+            }
+          }
         }
       ]
+    },
+    "definition": {
+      "description": "A record has one case without a name; the values of an enum's cases have no names.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "cases"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "Record",
+            "Enum"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "values"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "type"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "$ref": "#/$defs/type"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "minItems": 1
+        }
+      }
     }
   }
 }

@@ -1,0 +1,15 @@
+module preview.missing;
+
+fn mean_of_known(x: Array<Option<F64>>) -> Option<F64> {
+  let known = present(x);
+  if length(known) == 0 { None } else { Some(sum(known) / to_f64(length(known))) }
+}
+
+fn main() -> F64 {
+  let income = [Some(3.0), None, Some(4.0), Some(5.0)];
+  let in_thousands = income * 1000.0;
+  match mean_of_known(in_thousands) {
+    Some(m) => m,
+    None => 0.0,
+  }
+}

@@ -44,7 +44,7 @@ Exceeding a limit ends the program with `NEXA-RESOURCE-0001`, with `data.limit` 
 | `max_call_depth` | Function calls in progress, without `main` | The call expression |
 | `max_evaluation_depth` | Expressions and blocks in progress, in all active calls. It bounds the stack, which call depth alone does not. | The expression or block |
 | `max_variables` | Variables and parameters of all functions in progress. It bounds memory. | The call expression, or the name `main` |
-| `max_array_bytes` | Bytes of all arrays that exist at the same time: 64 for each array, and for each element 8 (`I64`, `F64`), 1 (`Bool`), 16 (`String`), or 24 (an inner array). Slices share the array they were cut from. | The operation that needs more |
+| `max_data_bytes` | Bytes of all arrays, records, and cases that exist at the same time. An array counts 64, and for each element 8 (`I64`, `F64`), 1 (`Bool`), 16 (`String`), 24 (an inner array), or 32 (a record or case). A record or case counts 64, and 32 for each of its values. What several values share counts once. | The operation that needs more |
 
 Loops, calls, and array operations are the only ways to repeat work, so the first two limits bound the length of every run. A copy that section 3.3 requires is not counted.
 
@@ -71,9 +71,31 @@ A run ends in exactly one of three ways: a value of the return type of `main`, a
 | `sum(a)` | The sum in index order, starting at 0. An `I64` overflow on the way is an error even if the total would fit |
 | `to_f64(n)` | The `I64` as `F64`; `NEXA-RANGE-0001` if `F64` cannot hold it exactly |
 
-Elementwise operations, `repeat`, `sum`, and comparisons of arrays count each element toward `max_loop_iterations`.
+Elementwise operations, `repeat`, and `sum` count each element toward `max_loop_iterations`. Comparisons count each part they look at, up to the first difference. The parts of the program's result must fit the same limit.
 
 An implementation may share storage and change it in place as long as no program can tell. The interpreter copies an array when it changes while another live value uses the same storage. The last use of a variable hands its storage over, so building an array in a loop does not copy it.
+
+### 3.4 Records, cases, and `match` (Preview 1; ADR-016)
+- Records and cases are values, like arrays. `name.field = value;` replaces `name` by a record that differs in one field.
+- The values of a record or case are evaluated in the order in which they are written.
+- `match` evaluates its value once and runs the first arm that fits. The names in the pattern are new immutable variables of that arm.
+- `e?` gives the value of `Some` or `Ok`. For `None` or `Err`, it ends the function, which returns the same `None` or `Err`.
+- An error value is an ordinary value. Run-time errors, such as division by zero, still end the program and cannot be matched.
+- Two records or cases are equal when they have the same case and all their values are equal.
+
+### 3.5 Missing values (Preview 1; TYPE-006, ADR-008)
+- A missing value is `None`. It is never NaN, and NaN is never missing.
+- Arithmetic with a missing value gives a missing value, for single values and for each element of an array. It is not carried out there, so it cannot fail: `None / 0` is `None`.
+- Nothing else skips, fills, or converts missing values on its own. A program does so with these functions:
+
+| Function | Result |
+|---|---|
+| `present(a)` | The array without its missing elements |
+| `count_missing(a)` | How many elements are missing |
+| `fill_missing(a, x)` | The array with `x` in the place of missing elements |
+| `value_or(o, x)` | The value of an `Option`, or `x` if it is `None`. Both arguments are evaluated |
+
+The first three count each element toward `max_loop_iterations`. An array of `Option<Bool>`, `Option<I64>`, or `Option<F64>` counts, in `max_data_bytes`, like an array without `Option` and one bit more for each element.
 
 ## 4. Effects and optimizer boundary
 MVP programs are treated as pure except for interpreter-level output in the CLI harness. Observable effects (`IO`, `State`, `Random`, `Device`, `Async`, `Unsafe`, `Foreign`) are introduced only in their assigned later milestone. An optimizer may not reorder observable effects. A pure MVP function has an empty effect set by definition.

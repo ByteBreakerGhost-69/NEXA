@@ -51,7 +51,7 @@ def tokenize(text):
 
 def read_grammar(text):
     """Turns EBNF into nested tuples: seq, alt, opt, rep, text, rule, not_next."""
-    pattern = r'"[^"]*"|\?[^?]*\?(?=\s*;)|\w+|[=,|;()\[\]{}]'
+    pattern = r'"[^"]*"|\?(?:[^?"]|"[^"]*")*\?(?=\s*;)|\w+|[=,|;()\[\]{}]'
     words = re.findall(pattern, text)
     at = 0
 
@@ -225,14 +225,14 @@ INVALID = [
     "a = b = c;", "a + 1 = 2;", "f(a) = 1;", "a[1][2] = 3;", "a[0..1] = b;", "let a = [1, , 2];", "a[1, 2, 3];",
     "a[];", "f(a,);", "a < b < c;", "--a;", "match a { };", "match a { 1 => 2 };",
     "match a { Some(1) => 2 };", "match a { A(b) = 2 };", "if a { } else;", "for a, b in c { }",
-    "for i in 0..1..2 { }", "var a;", "a.1;", "a?.;", "let _ = 1;", "a ? b : c;", "f(1 = 2);",
+    "for i in 0..1..2 { }", "var a;", "a.1;", "a?.;", "let _ = 1;", "a ? b : c;", "f(1 = 2);", "f(a = 1, 2);",
     "let a: Array<> = 1;", "let a: Array<F64 = 1;", "{ a };", "while a { }", "x += 1;",
 ]
 VALID = [
     "if a { 1 } else { 2 } - 3", "if a { b = 1; } else { b = 2; } b = 3;", "if a { } -b",
     "if a { } else { } [1.0][0]", "match a { _ => { } } let b = 1;", "for a in b { } [1][0]",
     "let unit = 1; let currency = unit; unit = 2;", "a.b[1..2]?.c(d)?;", "-a[0] * b.c",
-    "f(a = 1, b == 2);", "let a: Array<Quantity<F64, M / S * 1>, 3> = b;", "a[i + 1] = a[i];",
+    "f(a = 1, b = c == 2);", "let a: Array<Quantity<F64, M / S * 1>, 3> = b;", "a[i + 1] = a[i];",
 ]
 
 

@@ -334,6 +334,86 @@
       "evidence_kind": "SCHEMA_TESTED"
     },
     {
+      "vector_id": "P1-CASE-VALID-001",
+      "input": "test-vectors/preview1/cases/valid/result.nx",
+      "expected": "test-vectors/expected/P1-CASE-VALID-001.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-CASE-VALID-002",
+      "input": "test-vectors/preview1/cases/valid/records.nx",
+      "expected": "test-vectors/expected/P1-CASE-VALID-002.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-CASE-INVALID-001",
+      "input": "test-vectors/preview1/cases/invalid/match_incomplete.nx",
+      "expected": "test-vectors/expected/P1-CASE-INVALID-001.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "type_check",
+      "grammar_version": "0.2",
+      "expected_result": "REJECT",
+      "evidence_kind": "PARSE_TESTED"
+    },
+    {
+      "vector_id": "P1-CASE-INVALID-002",
+      "input": "test-vectors/preview1/cases/invalid/implicit_unwrap.nx",
+      "expected": "test-vectors/expected/P1-CASE-INVALID-002.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "type_check",
+      "grammar_version": "0.2",
+      "expected_result": "REJECT",
+      "evidence_kind": "PARSE_TESTED"
+    },
+    {
+      "vector_id": "P1-CASE-INVALID-003",
+      "input": "test-vectors/preview1/cases/invalid/missing_field.nx",
+      "expected": "test-vectors/expected/P1-CASE-INVALID-003.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "type_check",
+      "grammar_version": "0.2",
+      "expected_result": "REJECT",
+      "evidence_kind": "PARSE_TESTED"
+    },
+    {
+      "vector_id": "P1-MISSING-VALID-001",
+      "input": "test-vectors/preview1/missing/valid/mean_of_known.nx",
+      "expected": "test-vectors/expected/P1-MISSING-VALID-001.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-MISSING-VALID-002",
+      "input": "test-vectors/preview1/missing/valid/nan_is_not_missing.nx",
+      "expected": "test-vectors/expected/P1-MISSING-VALID-002.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-MISSING-INVALID-001",
+      "input": "test-vectors/preview1/missing/invalid/sum_with_gaps.nx",
+      "expected": "test-vectors/expected/P1-MISSING-INVALID-001.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "type_check",
+      "grammar_version": "0.2",
+      "expected_result": "REJECT",
+      "evidence_kind": "PARSE_TESTED"
+    },
+    {
       "vector_id": "SCHEMA-INTENT-INVALID-001",
       "input": "test-vectors/schema-invalid/intent_missing_approval_dependencies.intent.json",
       "expected": "test-vectors/expected/SCHEMA-INTENT-INVALID-001.expected.json",

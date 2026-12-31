@@ -4,66 +4,14 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::array::{self, Array, Failure, Memory, Number};
+use crate::array::{self, Array, Failure, Memory, Number, Operand};
 use crate::diagnostic::{Code, Diagnostic, ExceededLimit, Location, Span, Stage};
 use crate::hir::{
-    Arithmetic, Block, Builtin, Comparison, Expr, ExprKind, Function, FunctionId, LocalId, Logic,
-    Program, Read, Statement, StatementKind, Type,
+    Arithmetic, Arm, Block, Builtin, Comparison, Expr, ExprKind, Function, FunctionId, LocalId,
+    Logic, Part, Program, Read, Statement, StatementKind, Type,
 };
-use crate::json;
+use crate::value::{Composite, Value};
 use crate::{Options, RunLimits};
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum Value {
-    Unit,
-    Bool(bool),
-    I64(i64),
-    F64(f64),
-    String(Arc<str>),
-    Array(Array),
-}
-
-/// Version of `schemas/value.schema.json` that [`Value::to_json`] follows.
-pub const VALUE_SCHEMA_VERSION: &str = "0.2";
-
-impl Value {
-    /// Serializes the value. I64 and F64 are strings, because JSON numbers cannot
-    /// hold every value, such as a large I64, an infinity, or NaN.
-    pub fn to_json(&self) -> String {
-        let mut out = format!("{{\"type\":\"{}\"", self.ty());
-        if *self != Value::Unit {
-            out.push_str(",\"value\":");
-            self.write_json(&mut out);
-        }
-        out.push('}');
-        out
-    }
-
-    fn write_json(&self, out: &mut String) {
-        match self {
-            Value::Unit => out.push_str("null"),
-            Value::Bool(value) => json::push(out, format_args!("{value}")),
-            Value::I64(value) => json::push(out, format_args!("\"{value}\"")),
-            Value::F64(value) => json::push(out, format_args!("\"{value:?}\"")),
-            Value::String(value) => json::string(out, value),
-            Value::Array(array) => {
-                let elements = (0..array.len()).filter_map(|i| array.get(i));
-                json::array(out, elements, |out, e| e.write_json(out));
-            }
-        }
-    }
-
-    pub fn ty(&self) -> Type {
-        match self {
-            Value::Unit => Type::Unit,
-            Value::Bool(_) => Type::Bool,
-            Value::I64(_) => Type::I64,
-            Value::F64(_) => Type::F64,
-            Value::String(_) => Type::String,
-            Value::Array(array) => Type::Array(Arc::new(array.element_type())),
-        }
-    }
-}
 
 /// Why evaluation stopped before its end.
 enum Stop {
@@ -75,7 +23,7 @@ type Evaluation<T> = Result<T, Stop>;
 
 /// Finds the entry point and runs it.
 pub(crate) fn run(program: &Program, options: &Options) -> Result<Value, Box<Diagnostic>> {
-    let memory = Memory::new(options.run_limits.max_array_bytes);
+    let memory = Memory::new(options.run_limits.max_data_bytes);
     run_in(program, options, &memory)
 }
 
@@ -110,7 +58,20 @@ fn run_in(program: &Program, options: &Options, memory: &Memory) -> Result<Value
     };
     let start = interpreter.check_variables(main, main.name_span);
     match start.and_then(|()| interpreter.function(main, Vec::new())) {
-        Ok(value) => Ok(value),
+        // Printing the result takes time as well, so its parts are counted.
+        Ok(value) => {
+            let mut budget = options.run_limits.max_loop_iterations;
+            match value.measure(&mut budget) {
+                Some(()) => Ok(value),
+                None => {
+                    let max = options.run_limits.max_loop_iterations;
+                    match exceeded("max_loop_iterations", max, main.name_span) {
+                        Stop::Error(d) => Err(d),
+                        Stop::Return(_) => unreachable!("an error"),
+                    }
+                }
+            }
+        }
         Err(Stop::Error(d)) => Err(d),
         Err(Stop::Return(_)) => unreachable!("a function handles its own returns"),
     }
@@ -228,7 +189,7 @@ impl Interpreter<'_> {
             }
             StatementKind::Assign {
                 local,
-                index: None,
+                part: Part::Whole,
                 value,
             } => {
                 let value = self.expression(value)?;
@@ -237,9 +198,14 @@ impl Interpreter<'_> {
             }
             StatementKind::Assign {
                 local,
-                index: Some(index),
+                part: Part::Element(index),
                 value,
             } => self.assign_element(*local, index, value),
+            StatementKind::Assign {
+                local,
+                part: Part::Field(field),
+                value,
+            } => self.assign_field(statement.node.span, *local, *field, value),
             StatementKind::If(condition, then_block) => match self.bool(condition)? {
                 true => self.block(then_block).map(drop),
                 false => Ok(()),
@@ -284,7 +250,8 @@ impl Interpreter<'_> {
         let array = self.array(array)?;
         for i in 0..array.len() {
             self.count(1, statement.node.span)?;
-            let element = array.get(i).expect("the index is inside the array");
+            let element = array.element(i, self.memory);
+            let element = element.map_err(|f| self.failed(f, statement.node.span))?;
             *self.slot(*variable) = element;
             self.block(body)?;
         }
@@ -307,6 +274,30 @@ impl Interpreter<'_> {
         result.map_err(|f| self.failed(f, index.node.span))
     }
 
+    fn assign_field(
+        &mut self,
+        span: Span,
+        local: LocalId,
+        field: u32,
+        value: &Expr,
+    ) -> Evaluation<()> {
+        let value = self.expression(value)?;
+        let memory = self.memory;
+        let Value::Composite(record) = self.slot(local) else {
+            unreachable!("the checker requires a record")
+        };
+        if let Some(own) = Arc::get_mut(record) {
+            own.values[field as usize] = value;
+            return Ok(());
+        }
+        let mut values = record.values.clone();
+        values[field as usize] = value;
+        let copy = Value::composite(record.ty.clone(), record.case, values, memory);
+        let copy = copy.map_err(|f| self.failed(f, span))?;
+        *self.slot(local) = copy;
+        Ok(())
+    }
+
     fn expression(&mut self, e: &Expr) -> Evaluation<Value> {
         self.enter(e.node.span)?;
         let result = self.evaluate(e);
@@ -325,11 +316,19 @@ impl Interpreter<'_> {
             ExprKind::Index(array, index) => self.index(array, index),
             ExprKind::Slice(array, start, end) => self.slice(e.node.span, array, start, end),
             ExprKind::Builtin(builtin, arguments) => self.builtin(e, *builtin, arguments),
+            ExprKind::Construct {
+                case,
+                positions,
+                values,
+            } => self.construct(e, *case, positions, values),
+            ExprKind::Field(record, field) => self.field(record, *field as usize),
+            ExprKind::Try(operand, returned) => self.propagate(e.node.span, operand, returned),
+            ExprKind::Match(value, arms) => self.match_arms(value, arms),
             ExprKind::Call(id, arguments) => self.call(e.node.span, *id, arguments),
-            ExprKind::Negate(operand) => self.negate(e.node.span, operand),
+            ExprKind::Negate(operand) => self.negate(e, operand),
             ExprKind::Not(operand) => Ok(Value::Bool(!self.bool(operand)?)),
             ExprKind::Arithmetic(operator, left, right) => {
-                self.arithmetic(e.node.span, *operator, left, right)
+                self.arithmetic(e, *operator, left, right)
             }
             ExprKind::Compare(operator, left, right) => {
                 self.compare(e.node.span, *operator, left, right)
@@ -430,7 +429,7 @@ impl Interpreter<'_> {
                 let message = format!("The arrays have different lengths, {a} and {b}");
                 error(Code::ShapeMismatch, &message, span)
             }
-            Failure::Memory => exceeded("max_array_bytes", self.limits.max_array_bytes, span),
+            Failure::Memory => exceeded("max_data_bytes", self.limits.max_data_bytes, span),
         }
     }
 
@@ -455,13 +454,19 @@ impl Interpreter<'_> {
         {
             self.early(array)?;
             let position = self.i64(index)?;
+            let memory = self.memory;
             let Value::Array(array) = self.slot(read.local) else {
                 unreachable!("the checker requires an array")
             };
-            return element(array, position, span);
+            let position = inside(position, array, span)?;
+            let element = array.element(position, memory);
+            return element.map_err(|f| self.failed(f, span));
         }
         let (array, index) = self.pair(array, index)?;
-        element(&as_array(array), as_i64(index), span)
+        let array = as_array(array);
+        let position = inside(as_i64(index), &array, span)?;
+        let element = array.element(position, self.memory);
+        element.map_err(|f| self.failed(f, span))
     }
 
     fn slice(&mut self, span: Span, array: &Expr, start: &Expr, end: &Expr) -> Evaluation<Value> {
@@ -479,8 +484,19 @@ impl Interpreter<'_> {
     }
 
     fn builtin(&mut self, e: &Expr, builtin: Builtin, arguments: &[Expr]) -> Evaluation<Value> {
+        let values = self.operands(arguments)?;
+        self.apply(e, builtin, arguments, values)
+    }
+
+    fn apply(
+        &mut self,
+        e: &Expr,
+        builtin: Builtin,
+        arguments: &[Expr],
+        values: Vec<Value>,
+    ) -> Evaluation<Value> {
         let span = e.node.span;
-        let mut values = self.operands(arguments)?.into_iter();
+        let mut values = values.into_iter();
         let mut next = || values.next().expect("the checker counts the arguments");
         match builtin {
             Builtin::Length => Ok(Value::I64(as_array(next()).len() as i64)),
@@ -507,6 +523,31 @@ impl Interpreter<'_> {
                 self.count(array.len() as u64, span)?;
                 array.sum().map_err(|f| self.failed(f, span))
             }
+            Builtin::Present | Builtin::CountMissing => {
+                let array = as_array(next());
+                self.count(array.len() as u64, span)?;
+                if builtin == Builtin::CountMissing {
+                    return Ok(Value::I64(array.count_missing() as i64));
+                }
+                let Type::Array(element) = &e.ty else {
+                    unreachable!("the result is an array")
+                };
+                let present = array.present(element, self.memory);
+                present.map(Value::Array).map_err(|f| self.failed(f, span))
+            }
+            Builtin::FillMissing => {
+                let (array, value) = (as_array(next()), next());
+                self.count(array.len() as u64, span)?;
+                let Type::Array(element) = &e.ty else {
+                    unreachable!("the result is an array")
+                };
+                let filled = array.fill_missing(value, element, self.memory);
+                filled.map(Value::Array).map_err(|f| self.failed(f, span))
+            }
+            Builtin::ValueOr => {
+                let (option, other) = (as_composite(next()), next());
+                Ok(into_values(option).pop().unwrap_or(other))
+            }
             Builtin::ToF64 => {
                 let value = as_i64(next());
                 let converted = value as f64;
@@ -518,6 +559,73 @@ impl Interpreter<'_> {
                 Ok(Value::F64(converted))
             }
         }
+    }
+
+    fn composite(&self, ty: &Type, case: u32, values: Vec<Value>, span: Span) -> Evaluation<Value> {
+        let value = Value::composite(ty.clone(), case, values, self.memory);
+        value.map_err(|f| self.failed(f, span))
+    }
+
+    fn construct(
+        &mut self,
+        e: &Expr,
+        case: u32,
+        positions: &[u32],
+        values: &[Expr],
+    ) -> Evaluation<Value> {
+        let mut ordered = vec![Value::Unit; values.len()];
+        for (value, position) in self.operands(values)?.into_iter().zip(positions) {
+            ordered[*position as usize] = value;
+        }
+        self.composite(&e.ty, case, ordered, e.node.span)
+    }
+
+    fn field(&mut self, record: &Expr, field: usize) -> Evaluation<Value> {
+        // Reads the field in place where the variable is used again later.
+        if let ExprKind::Local(read) = record.kind
+            && !read.last
+        {
+            self.enter(record.node.span)?;
+            self.evaluation_depth -= 1;
+            return match self.slot(read.local) {
+                Value::Composite(record) => Ok(record.values[field].clone()),
+                other => unreachable!("the checker requires a record, not {other:?}"),
+            };
+        }
+        let record = as_composite(self.expression(record)?);
+        Ok(match Arc::try_unwrap(record) {
+            Ok(mut own) => own.values.swap_remove(field),
+            Err(shared) => shared.values[field].clone(),
+        })
+    }
+
+    fn propagate(&mut self, span: Span, operand: &Expr, returned: &Type) -> Evaluation<Value> {
+        let value = as_composite(self.expression(operand)?);
+        let continues = match operand.ty {
+            Type::Option(_) => value.case == 1,
+            _ => value.case == 0,
+        };
+        let case = value.case;
+        let mut values = into_values(value);
+        if continues {
+            return Ok(values.pop().expect("the case has a value"));
+        }
+        Err(Stop::Return(self.composite(returned, case, values, span)?))
+    }
+
+    fn match_arms(&mut self, value: &Expr, arms: &[Arm]) -> Evaluation<Value> {
+        let value = as_composite(self.expression(value)?);
+        let case = value.case;
+        let mut fitting = arms.iter().filter(|a| a.case.is_none_or(|c| c == case));
+        let arm = fitting.next().expect("the checker requires every case");
+        if arm.binders.iter().any(Option::is_some) {
+            for (binder, value) in arm.binders.iter().zip(into_values(value)) {
+                if let Some(local) = binder {
+                    *self.slot(*local) = value;
+                }
+            }
+        }
+        self.block(&arm.body)
     }
 
     fn call(&mut self, span: Span, id: FunctionId, arguments: &[Expr]) -> Evaluation<Value> {
@@ -544,38 +652,94 @@ impl Interpreter<'_> {
         result
     }
 
-    fn negate(&mut self, span: Span, operand: &Expr) -> Evaluation<Value> {
-        let result = match self.expression(operand)? {
+    fn negate(&mut self, e: &Expr, operand: &Expr) -> Evaluation<Value> {
+        let operand = self.expression(operand)?;
+        self.negate_value(e, operand)
+    }
+
+    fn negate_value(&mut self, e: &Expr, operand: Value) -> Evaluation<Value> {
+        let span = e.node.span;
+        let result = match operand {
             Value::F64(value) => value.negate().map(Value::F64),
             Value::I64(value) => value.negate().map(Value::I64),
             Value::Array(array) => {
                 self.count(array.len() as u64, span)?;
                 array::negate(array, self.memory)
             }
-            value => unreachable!("the checker requires numbers, not {value:?}"),
+            option => match Operand::new(option) {
+                Operand::Number(Value::F64(value)) => value.negate().map(Value::F64),
+                Operand::Number(Value::I64(value)) => value.negate().map(Value::I64),
+                _ => return self.composite(&e.ty, 0, Vec::new(), span),
+            }
+            .and_then(|v| Value::composite(e.ty.clone(), 1, vec![v], self.memory)),
         };
         result.map_err(|f| self.failed(f, span))
     }
 
     fn arithmetic(
         &mut self,
-        span: Span,
+        e: &Expr,
         operator: Arithmetic,
         left: &Expr,
         right: &Expr,
     ) -> Evaluation<Value> {
-        let result = match self.pair(left, right)? {
+        let (left, right) = self.pair(left, right)?;
+        self.combine(e, operator, left, right)
+    }
+
+    fn combine(
+        &mut self,
+        e: &Expr,
+        operator: Arithmetic,
+        left: Value,
+        right: Value,
+    ) -> Evaluation<Value> {
+        let span = e.node.span;
+        let result = match (left, right) {
             (Value::F64(a), Value::F64(b)) => f64::apply(operator, a, b).map(Value::F64),
             (Value::I64(a), Value::I64(b)) => i64::apply(operator, a, b).map(Value::I64),
-            (a, b) => {
-                // With different lengths, the operation fails before any work.
-                let length = |v: &Value| match v {
-                    Value::Array(array) => array.len() as u64,
-                    _ => u64::MAX,
-                };
-                self.count(length(&a).min(length(&b)), span)?;
-                array::arithmetic(operator, a, b, self.memory)
+            (a, b) => return self.wide_arithmetic(e, operator, Operand::new(a), Operand::new(b)),
+        };
+        result.map_err(|f| self.failed(f, span))
+    }
+
+    /// Arithmetic with arrays or values that may be missing.
+    fn wide_arithmetic(
+        &mut self,
+        e: &Expr,
+        operator: Arithmetic,
+        left: Operand,
+        right: Operand,
+    ) -> Evaluation<Value> {
+        let (span, memory) = (e.node.span, self.memory);
+        let length = |o: &Operand| match o {
+            Operand::Array(array) => Some(array.len() as u64),
+            _ => None,
+        };
+        // With different lengths, the operation fails before any work.
+        let shorter = length(&left).into_iter().chain(length(&right)).min();
+        let result = match (left, right) {
+            (left, right) if let Some(shorter) = shorter => {
+                self.count(shorter, span)?;
+                let result = array::arithmetic(operator, left, right, memory);
+                match &e.ty {
+                    Type::Array(element) if matches!(**element, Type::Option(_)) => {
+                        result.and_then(|r| array::allow_missing(r, memory))
+                    }
+                    _ => result,
+                }
             }
+            (Operand::Number(Value::F64(a)), Operand::Number(Value::F64(b))) => {
+                f64::apply(operator, a, b).map(Value::F64)
+            }
+            (Operand::Number(Value::I64(a)), Operand::Number(Value::I64(b))) => {
+                i64::apply(operator, a, b).map(Value::I64)
+            }
+            _ => return self.composite(&e.ty, 0, Vec::new(), span),
+        };
+        let result = match shorter {
+            Some(_) => result,
+            None => result.and_then(|v| Value::composite(e.ty.clone(), 1, vec![v], memory)),
         };
         result.map_err(|f| self.failed(f, span))
     }
@@ -588,11 +752,24 @@ impl Interpreter<'_> {
         right: &Expr,
     ) -> Evaluation<Value> {
         let (left, right) = self.pair(left, right)?;
-        if let (Value::Array(a), Value::Array(b)) = (&left, &right) {
-            if a.len() == b.len() {
-                self.count(a.work(), span)?;
-            }
-            return Ok(Value::Bool((a == b) == (operator == Comparison::Equal)));
+        self.compare_values(span, operator, left, right)
+    }
+
+    fn compare_values(
+        &mut self,
+        span: Span,
+        operator: Comparison,
+        left: Value,
+        right: Value,
+    ) -> Evaluation<Value> {
+        if matches!(left, Value::Array(_) | Value::Composite(_)) {
+            let max = self.limits.max_loop_iterations;
+            let available = max.saturating_sub(self.iterations);
+            let mut budget = available;
+            let equal = left.equals(&right, &mut budget);
+            let equal = equal.ok_or_else(|| exceeded("max_loop_iterations", max, span))?;
+            self.count(available - budget, span)?;
+            return Ok(Value::Bool(equal == (operator == Comparison::Equal)));
         }
         // `None` means unordered, which only NaN produces.
         let order = match (&left, &right) {
@@ -620,6 +797,18 @@ fn as_array(value: Value) -> Array {
     }
 }
 
+fn as_composite(value: Value) -> Arc<Composite> {
+    match value {
+        Value::Composite(composite) => composite,
+        value => unreachable!("the checker requires a record or case, not {value:?}"),
+    }
+}
+
+/// The parts of a value, without a copy if nothing else uses it.
+fn into_values(value: Arc<Composite>) -> Vec<Value> {
+    Arc::try_unwrap(value).map_or_else(|shared| shared.values.clone(), |own| own.values)
+}
+
 fn as_i64(value: Value) -> i64 {
     match value {
         Value::I64(value) => value,
@@ -637,11 +826,6 @@ fn inside(index: i64, array: &Array, span: Span) -> Evaluation<usize> {
     })
 }
 
-fn element(array: &Array, index: i64, span: Span) -> Evaluation<Value> {
-    let position = inside(index, array, span)?;
-    Ok(array.get(position).expect("the index is inside the array"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -651,7 +835,7 @@ mod tests {
         let options = Options::default();
         let module = crate::parse(source.as_bytes(), &options).unwrap();
         let program = crate::check(&module).unwrap_or_else(|d| panic!("{source}\n{d:?}"));
-        let memory = Memory::new(options.run_limits.max_array_bytes);
+        let memory = Memory::new(options.run_limits.max_data_bytes);
         let value = run_in(&program, &options, &memory).unwrap();
         (value, memory.copies.get())
     }
@@ -707,12 +891,30 @@ mod tests {
             ),
             // The first read of `a` keeps the version before the change.
             ("var a = [1]; a + if true { a[0] = 5; a } else { a }", 1),
+            // Taking a value out of a case or a temporary record moves it.
+            (
+                "var a = [1]; for i in 0..9 { a = match Some(a) { Some(b) => push(b, i), None => [] }; } a",
+                0,
+            ),
+            (
+                "var a = [1]; for i in 0..9 { a = R(all = push(a, i)).all; } a",
+                0,
+            ),
+            ("var a = [1]; for i in 0..9 { a = tried(a); } a", 0),
+            // A field stays in its record, so changing it through a function copies it.
+            (
+                "var r = R(all = [1]); for i in 0..9 { r.all = push(r.all, i); } r.all",
+                9,
+            ),
             // A slice is copied, not what it was cut from.
             ("let a = [1, 2, 3]; var b = a[1..3]; b[0] = 9; a", 1),
             ("var b = [1, 2, 3][1..3]; b[0] = 9; b", 0),
         ] {
             let source = format!(
                 "module t;\n\
+                 record R {{ all: Array<I64> }}\n\
+                 fn hold(a: Array<I64>) -> Option<Array<I64>> {{ Some(push(Some(a)?, 1)) }}\n\
+                 fn tried(a: Array<I64>) -> Array<I64> {{ match hold(a) {{ Some(b) => b, None => [] }} }}\n\
                  fn add(a: Array<I64>, x: I64) -> Array<I64> {{ push(a, x) }}\n\
                  fn set(a: Array<I64>, x: I64) -> Array<I64> {{ var b = a; b[0] = x; b }}\n\
                  fn either(a: Array<I64>, x: I64) -> Array<I64> {{\n\

@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use crate::hir::{Block, Expr, ExprKind, Function, LocalId, StatementKind};
+use crate::hir::{Block, Expr, ExprKind, Function, LocalId, Part, StatementKind};
 
 /// Sets [`crate::hir::Read::last`] in the whole function.
 pub(crate) fn mark(function: &mut Function) {
@@ -66,11 +66,15 @@ impl Walk {
         let first = self.undo(start);
         second(self);
         let second = self.undo(start);
-        let changed: BTreeSet<_> = first.keys().chain(second.keys()).copied().collect();
+        self.join(&[first, second]);
+    }
+
+    fn join(&mut self, paths: &[HashMap<LocalId, bool>]) {
+        let changed: BTreeSet<_> = paths.iter().flat_map(|p| p.keys()).copied().collect();
         for local in changed {
             let unchanged = self.live[local.0 as usize];
             let after = |path: &HashMap<_, _>| path.get(&local).copied().unwrap_or(unchanged);
-            self.set(local, after(&first) || after(&second));
+            self.set(local, paths.iter().any(after));
         }
     }
 
@@ -91,21 +95,19 @@ impl Walk {
             }
             StatementKind::Assign {
                 local,
-                index: None,
+                part: Part::Whole,
                 value,
             } => {
                 self.set(*local, false);
                 self.expression(value);
             }
-            StatementKind::Assign {
-                local,
-                index: Some(index),
-                value,
-            } => {
-                // The other elements stay, so the variable is read as well.
+            StatementKind::Assign { local, part, value } => {
+                // The other parts stay, so the variable is read as well.
                 self.set(*local, true);
                 self.expression(value);
-                self.expression(index);
+                if let Part::Element(index) = part {
+                    self.expression(index);
+                }
             }
             StatementKind::If(condition, then_block) => {
                 self.either(|w| w.block(then_block), |_| {});
@@ -178,7 +180,26 @@ impl Walk {
             | ExprKind::Array(operands) => {
                 self.operands(&mut operands.iter_mut().collect::<Vec<_>>());
             }
-            ExprKind::Negate(operand) | ExprKind::Not(operand) => self.expression(operand),
+            ExprKind::Construct { values, .. } => {
+                self.operands(&mut values.iter_mut().collect::<Vec<_>>());
+            }
+            ExprKind::Match(value, arms) => {
+                let start = self.changes.len();
+                let mut paths = Vec::with_capacity(arms.len());
+                for arm in arms {
+                    self.block(&mut arm.body);
+                    for local in arm.binders.iter().flatten() {
+                        self.set(*local, false);
+                    }
+                    paths.push(self.undo(start));
+                }
+                self.join(&paths);
+                self.expression(value);
+            }
+            ExprKind::Negate(operand)
+            | ExprKind::Not(operand)
+            | ExprKind::Field(operand, _)
+            | ExprKind::Try(operand, _) => self.expression(operand),
             ExprKind::Arithmetic(_, a, b) | ExprKind::Compare(_, a, b) | ExprKind::Index(a, b) => {
                 self.operands(&mut [a, b]);
             }

@@ -12,7 +12,7 @@ use crate::diagnostic::Span;
 use crate::json;
 
 /// Version of `schemas/hir.schema.json` that [`Program::to_json`] follows.
-pub const SCHEMA_VERSION: &str = "0.2";
+pub const SCHEMA_VERSION: &str = "0.3";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Type {
@@ -23,12 +23,94 @@ pub enum Type {
     Unit,
     /// The type of the elements, which is never `Unit`.
     Array(Arc<Type>),
+    Option(Arc<Type>),
+    /// The type of `Ok`, then that of `Err`.
+    Result(Arc<(Type, Type)>),
+    Record(Arc<Definition>),
+    Enum(Arc<Definition>),
+}
+
+/// A record, which has one case with named fields, or an enum.
+#[derive(Clone, Debug)]
+pub struct Definition {
+    pub name: String,
+    pub cases: Vec<Case>,
+    /// See [`Type::size`]. Kept, because definitions may use each other many times.
+    size: u64,
+}
+
+impl Definition {
+    pub(crate) fn new(name: String, cases: Vec<Case>) -> Self {
+        let add = |c: &Case| {
+            let sizes = c.values.iter().map(|v| v.0.size());
+            sizes.fold(1, u64::saturating_add)
+        };
+        // The number of cases counts as well, which bounds the search for one.
+        let size = cases.iter().map(add).max().unwrap_or(1);
+        let size = size.max(cases.len() as u64);
+        Definition { name, cases, size }
+    }
+}
+
+/// Names are unique in a module, so they identify a definition.
+impl PartialEq for Definition {
+    fn eq(&self, other: &Definition) -> bool {
+        self.name == other.name
+    }
+}
+
+impl Eq for Definition {}
+
+#[derive(Clone, Debug)]
+pub struct Case {
+    /// Empty for a record.
+    pub name: String,
+    /// The type and, in a record, the name of each value.
+    pub values: Vec<(Type, String)>,
 }
 
 impl Type {
     /// Whether values of this type share storage, so that copies matter (ADR-003).
     pub(crate) fn is_shared(&self) -> bool {
-        matches!(self, Type::Array(_))
+        !matches!(
+            self,
+            Type::Bool | Type::I64 | Type::F64 | Type::String | Type::Unit
+        )
+    }
+
+    /// The cases of an `Option`, `Result`, or enum.
+    pub(crate) fn case_names(&self) -> Option<Vec<&str>> {
+        match self {
+            Type::Option(_) => Some(vec!["None", "Some"]),
+            Type::Result(_) => Some(vec!["Ok", "Err"]),
+            Type::Enum(definition) => Some(definition.cases.iter().map(|c| &*c.name).collect()),
+            _ => None,
+        }
+    }
+
+    /// The types of the values in a case.
+    pub(crate) fn case_values(&self, case: u32) -> Vec<Type> {
+        match (self, case) {
+            (Type::Option(value), 1) => vec![(**value).clone()],
+            (Type::Result(types), 0) => vec![types.0.clone()],
+            (Type::Result(types), 1) => vec![types.1.clone()],
+            (Type::Record(definition) | Type::Enum(definition), _) => {
+                let values = definition.cases[case as usize].values.iter();
+                values.map(|v| v.0.clone()).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// How many single values a value of this type can contain at most, where an
+    /// array counts as one. Shared parts count each time.
+    pub(crate) fn size(&self) -> u64 {
+        match self {
+            Type::Option(value) => value.size().saturating_add(1),
+            Type::Result(types) => types.0.size().max(types.1.size()).saturating_add(1),
+            Type::Record(definition) | Type::Enum(definition) => definition.size,
+            _ => 1,
+        }
     }
 }
 
@@ -41,6 +123,9 @@ impl fmt::Display for Type {
             Type::String => f.write_str("String"),
             Type::Unit => f.write_str("Unit"),
             Type::Array(element) => write!(f, "Array<{element}>"),
+            Type::Option(value) => write!(f, "Option<{value}>"),
+            Type::Result(types) => write!(f, "Result<{}, {}>", types.0, types.1),
+            Type::Record(definition) | Type::Enum(definition) => f.write_str(&definition.name),
         }
     }
 }
@@ -56,6 +141,8 @@ pub struct LocalId(pub u32);
 #[derive(Clone, Debug, PartialEq)]
 pub struct Program {
     pub module: String,
+    /// The records and enums, in source order.
+    pub types: Vec<Type>,
     /// In source order.
     pub functions: Vec<Function>,
 }
@@ -99,10 +186,10 @@ pub struct Statement {
 pub enum StatementKind {
     /// Declares a `let` or `var` variable.
     Let(LocalId, Box<Expr>),
-    /// Replaces a `var`, or one element of it. The index is evaluated first.
+    /// Replaces a `var` or one part of it. An index is evaluated before the value.
     Assign {
         local: LocalId,
-        index: Option<Box<Expr>>,
+        part: Part,
         value: Box<Expr>,
     },
     If(Box<Expr>, Box<Block>),
@@ -119,6 +206,14 @@ pub enum StatementKind {
         body: Box<Block>,
     },
     Expression(Box<Expr>),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Part {
+    Whole,
+    Element(Box<Expr>),
+    /// Position of a field in its record.
+    Field(u32),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -145,11 +240,34 @@ pub enum ExprKind {
     Slice(Box<Expr>, Box<Expr>, Box<Expr>),
     Negate(Box<Expr>),
     Not(Box<Expr>),
-    /// Works element by element when an operand is an array.
+    /// Works element by element when an operand is an array. The result is missing
+    /// where an operand is.
     Arithmetic(Arithmetic, Box<Expr>, Box<Expr>),
     Compare(Comparison, Box<Expr>, Box<Expr>),
     Logic(Logic, Box<Expr>, Box<Expr>),
     If(Box<Expr>, Box<Block>, Box<Block>),
+    /// Builds a record or a case. Values are evaluated in the order given here, and
+    /// `positions` tells where each one belongs.
+    Construct {
+        case: u32,
+        positions: Vec<u32>,
+        values: Vec<Expr>,
+    },
+    Field(Box<Expr>, u32),
+    /// Takes the value of `Some` or `Ok`. For the other case, returns from the
+    /// function, whose return type is given.
+    Try(Box<Expr>, Type),
+    /// The first arm that fits runs. Together, the arms fit every case.
+    Match(Box<Expr>, Vec<Arm>),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Arm {
+    /// `None` fits every case.
+    pub case: Option<u32>,
+    /// The variable for each value of the case, if it has one.
+    pub binders: Vec<Option<LocalId>>,
+    pub body: Block,
 }
 
 /// A use of a variable. The two flags decide when its storage is copied, never what
@@ -171,15 +289,23 @@ pub enum Builtin {
     Repeat,
     Sum,
     ToF64,
+    Present,
+    CountMissing,
+    FillMissing,
+    ValueOr,
 }
 
 impl Builtin {
-    pub const ALL: [Builtin; 5] = [
+    pub const ALL: [Builtin; 9] = [
         Builtin::Length,
         Builtin::Push,
         Builtin::Repeat,
         Builtin::Sum,
         Builtin::ToF64,
+        Builtin::Present,
+        Builtin::CountMissing,
+        Builtin::FillMissing,
+        Builtin::ValueOr,
     ];
 
     pub fn name(self) -> &'static str {
@@ -189,6 +315,10 @@ impl Builtin {
             Builtin::Repeat => "repeat",
             Builtin::Sum => "sum",
             Builtin::ToF64 => "to_f64",
+            Builtin::Present => "present",
+            Builtin::CountMissing => "count_missing",
+            Builtin::FillMissing => "fill_missing",
+            Builtin::ValueOr => "value_or",
         }
     }
 }
@@ -226,12 +356,37 @@ impl Program {
     pub fn to_json(&self) -> String {
         let mut out = String::from("{\"level\":\"HIR\",\"module\":");
         json::string(&mut out, &self.module);
+        out.push_str(",\"types\":");
+        json::array(&mut out, &self.types, definition);
         out.push_str(",\"functions\":");
         let functions = self.functions.iter().enumerate();
         json::array(&mut out, functions, |out, (i, f)| function(out, i, f));
         out.push('}');
         out
     }
+}
+
+fn definition(out: &mut String, ty: &Type) {
+    let (kind, definition) = match ty {
+        Type::Record(definition) => ("Record", definition),
+        Type::Enum(definition) => ("Enum", definition),
+        other => unreachable!("{other} is not defined in a module"),
+    };
+    json::push(out, format_args!("{{\"kind\":\"{kind}\",\"name\":"));
+    json::string(out, &definition.name);
+    out.push_str(",\"cases\":");
+    json::array(out, &definition.cases, |out, case| {
+        out.push_str("{\"name\":");
+        json::string(out, &case.name);
+        out.push_str(",\"values\":");
+        json::array(out, &case.values, |out, (ty, name)| {
+            out.push_str("{\"name\":");
+            json::string(out, name);
+            json::push(out, format_args!(",\"type\":\"{ty}\"}}"));
+        });
+        out.push('}');
+    });
+    out.push('}');
 }
 
 fn span(out: &mut String, span: Span) {
@@ -303,14 +458,18 @@ fn statement(out: &mut String, s: &Statement) {
             json::push(out, format_args!(",\"local\":{},\"value\":", local.0));
             expression(out, value);
         }
-        StatementKind::Assign {
-            local,
-            index,
-            value,
-        } => {
+        StatementKind::Assign { local, part, value } => {
             open(out, "Assign", s.node);
             json::push(out, format_args!(",\"local\":{},\"index\":", local.0));
-            optional(out, index.as_deref());
+            match part {
+                Part::Element(index) => expression(out, index),
+                Part::Whole | Part::Field(_) => out.push_str("null"),
+            }
+            out.push_str(",\"field\":");
+            match part {
+                Part::Field(field) => json::push(out, format_args!("{field}")),
+                Part::Whole | Part::Element(_) => out.push_str("null"),
+            }
             out.push_str(",\"value\":");
             expression(out, value);
         }
@@ -450,6 +609,47 @@ fn expression(out: &mut String, e: &Expr) {
                 Logic::Or => "Or",
             };
             operation(out, kind, e, &[a, b]);
+        }
+        ExprKind::Construct {
+            case,
+            positions,
+            values,
+        } => {
+            open_expression(out, "Construct", e);
+            json::push(out, format_args!(",\"case\":{case},\"positions\":"));
+            json::array(out, positions, |out, p| {
+                json::push(out, format_args!("{p}"));
+            });
+            out.push_str(",\"operands\":");
+            json::array(out, values, expression);
+        }
+        ExprKind::Field(record, field) => {
+            open_expression(out, "Field", e);
+            json::push(out, format_args!(",\"field\":{field},\"operands\":["));
+            expression(out, record);
+            out.push(']');
+        }
+        ExprKind::Try(operand, _) => operation(out, "Try", e, &[operand]),
+        ExprKind::Match(value, arms) => {
+            open_expression(out, "Match", e);
+            out.push_str(",\"value\":");
+            expression(out, value);
+            out.push_str(",\"arms\":");
+            json::array(out, arms, |out, arm| {
+                out.push_str("{\"case\":");
+                match arm.case {
+                    Some(case) => json::push(out, format_args!("{case}")),
+                    None => out.push_str("null"),
+                }
+                out.push_str(",\"binders\":");
+                json::array(out, &arm.binders, |out, binder| match binder {
+                    Some(local) => json::push(out, format_args!("{}", local.0)),
+                    None => out.push_str("null"),
+                });
+                out.push_str(",\"body\":");
+                block(out, &arm.body);
+                out.push('}');
+            });
         }
         ExprKind::If(condition, then_block, else_block) => {
             open_expression(out, "If", e);

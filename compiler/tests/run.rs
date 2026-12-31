@@ -265,9 +265,9 @@ fn each_limit_allows_its_value_and_rejects_one_more() {
             "for x in -a { }",
         ),
         (
-            "max_array_bytes",
+            "max_data_bytes",
             2 * (64 + 24),
-            |l, v| l.max_array_bytes = v,
+            |l, v| l.max_data_bytes = v,
             bytes,
             "push([4, 5], 6)",
         ),
@@ -346,11 +346,16 @@ fn the_reserved_stack_is_large_enough() {
         "var a = [0]; a[f()] = 1; 0",
         "sum(repeat(0, f()))",
         "sum([1] * f())",
+        "R(a = f()).a",
+        "match Some(f()) { Some(a) => a, None => 0 }",
+        "match Some(1) { Some(a) => f(), None => 0 }",
+        "var r = R(a = 1); r.a = f(); 0",
+        "match o(f()) { Some(a) => a, None => 0 }",
         "sum(-[f()])",
         "if [1] == [f()] { 1 } else { 0 }",
     ] {
         let source = format!(
-            "module t; fn g(a: I64, b: I64) -> I64 {{ b }} fn f() -> I64 {{ {body} }} fn main() -> I64 {{ f() }}"
+            "module t; record R {{ a: I64 }} fn o(a: I64) -> Option<I64> {{ Some(Some(a)? + 1) }} fn g(a: I64, b: I64) -> I64 {{ b }} fn f() -> I64 {{ {body} }} fn main() -> I64 {{ f() }}"
         );
         let limits = RunLimits {
             max_call_depth: u64::MAX,

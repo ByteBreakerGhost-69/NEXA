@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::ast::{
-    Block, Expr, ExprKind, Function, Import, Item, Module, Name, Node, Parameter, Statement,
-    StatementKind, TypeName,
+    Arm, ArmBody, Block, Case, Enum, Expr, ExprKind, Function, Import, Item, Module, Name, Node,
+    Parameter, Pattern, Record, Statement, StatementKind, TypeName,
 };
 use crate::diagnostic::{Code, Diagnostic, ExceededLimit, Location, Span, Stage, shorten};
 use crate::lex::{Kind, Lexer, Token};
@@ -20,7 +20,7 @@ type Result<T> = std::result::Result<T, Box<Diagnostic>>;
 /// rejected source cannot reach a later stage (SYN-004).
 pub fn parse<'a>(source: &'a [u8], options: &Options) -> Result<Module<'a>> {
     let module = parse_syntax(source, options)?;
-    reject_duplicate_functions(&module)?;
+    reject_duplicate_names(&module)?;
     Ok(module)
 }
 
@@ -68,14 +68,18 @@ fn exceeded(name: &'static str, configured: u64, span: Span) -> Box<Diagnostic> 
     Box::new(d)
 }
 
-fn reject_duplicate_functions(module: &Module) -> Result<()> {
+/// Functions, records, and enums share their names, because all can stand before `(`.
+fn reject_duplicate_names(module: &Module) -> Result<()> {
     let mut first = HashMap::new();
     for item in &module.items {
-        let Item::Function(Function { name, .. }) = item else {
-            continue;
+        let (what, name) = match item {
+            Item::Function(f) => ("Function", &f.name),
+            Item::Record(r) => ("Record", &r.name),
+            Item::Enum(e) => ("Enum", &e.name),
+            Item::Import(_) => continue,
         };
         if let Some(earlier) = first.insert(&name.text, name.span) {
-            let message = format!("Function '{}' is already declared", shorten(&name.text));
+            let message = format!("{what} '{}' is already declared", shorten(&name.text));
             let code = Code::DuplicateDeclaration;
             let mut d = Diagnostic::new(code, Stage::NameResolution, message, name.span);
             d.related.push((earlier, "First declaration"));
@@ -103,11 +107,17 @@ enum Other<'a> {
     Tail(Box<Expr<'a>>),
 }
 
-/// Whether `=` may follow: a name or an index into a name, without parentheses.
+/// Whether `=` may follow: a name, or an index into or field of a name, without
+/// parentheses.
 fn is_target(e: &Expr) -> bool {
     match &e.kind {
         ExprKind::Name(name) => name.span == e.node.span,
-        ExprKind::Index(array, _) => {
+        ExprKind::Index(array, _)
+        | ExprKind::Member {
+            object: array,
+            arguments: None,
+            ..
+        } => {
             // Parentheses around the whole expression move its start.
             let start = e.node.span.start == array.node.span.start;
             start && matches!(&array.kind, ExprKind::Name(n) if n.span == array.node.span)
@@ -229,6 +239,21 @@ impl<'a> Parser<'a> {
             }
             ExprKind::Index(array, index) => array.height.max(index.height),
             ExprKind::Slice { array, start, end } => array.height.max(start.height).max(end.height),
+            ExprKind::Build(_, fields) => fields.iter().map(|f| f.1.height).max().unwrap_or(0),
+            ExprKind::Member {
+                object, arguments, ..
+            } => {
+                let arguments = arguments.iter().flatten().map(|a| a.height);
+                arguments.max().unwrap_or(0).max(object.height)
+            }
+            ExprKind::Try(operand) => operand.height,
+            ExprKind::Match(value, arms) => {
+                let arms = arms.iter().map(|a| match &a.body {
+                    ArmBody::Block(b) => b.height,
+                    ArmBody::Expression(e) => e.height,
+                });
+                arms.max().unwrap_or(0).max(value.height)
+            }
         };
         let node = self.node(start)?;
         self.check_height(height, node.span)?;
@@ -247,6 +272,11 @@ impl<'a> Parser<'a> {
         if self.current.kind != Kind::Identifier {
             return self.fail("identifier");
         }
+        self.any_name()
+    }
+
+    /// Turns the current token into a name, whatever it is.
+    fn any_name(&mut self) -> Result<Name<'a>> {
         let Token { text, span, .. } = self.advance()?;
         let text = if text.is_ascii() {
             Cow::Borrowed(text)
@@ -326,8 +356,12 @@ impl<'a> Parser<'a> {
                 Item::Import(self.import()?)
             } else if self.at("fn") {
                 Item::Function(self.function()?)
+            } else if self.at("record") {
+                Item::Record(self.record()?)
+            } else if self.at("enum") {
+                Item::Enum(self.enumeration()?)
             } else {
-                return self.fail("'use' or 'fn'");
+                return self.fail("'fn', 'record', 'enum', or 'use'");
             });
         }
         Ok(Module {
@@ -350,20 +384,73 @@ impl<'a> Parser<'a> {
         Ok(Import { node, path, alias })
     }
 
+    fn record(&mut self) -> Result<Record<'a>> {
+        let start = self.take("record")?.span.start;
+        let name = self.name()?;
+        let (fields, trailing_comma) = self.braced(Self::parameter)?;
+        Ok(Record {
+            node: self.node(start)?,
+            name,
+            fields,
+            trailing_comma,
+        })
+    }
+
+    fn enumeration(&mut self) -> Result<Enum<'a>> {
+        let start = self.take("enum")?.span.start;
+        let name = self.name()?;
+        let (cases, trailing_comma) = self.braced(|p| {
+            let name = p.name()?;
+            let mut types = Vec::new();
+            if p.at("(") {
+                types = p.list_of(Some("type name"), Self::type_name)?;
+            }
+            let node = p.node(name.span.start)?;
+            Ok(Case { node, name, types })
+        })?;
+        Ok(Enum {
+            node: self.node(start)?,
+            name,
+            cases,
+            trailing_comma,
+        })
+    }
+
+    /// One or more items in braces. The comma after the last one may be left out.
+    fn braced<T>(
+        &mut self,
+        mut item: impl FnMut(&mut Self) -> Result<T>,
+    ) -> Result<(Vec<T>, bool)> {
+        self.take("{")?;
+        let mut items = vec![item(self)?];
+        let mut trailing_comma = self.accept(",")?;
+        while trailing_comma && !self.at("}") {
+            items.push(item(self)?);
+            trailing_comma = self.accept(",")?;
+        }
+        if !self.at("}") {
+            return self.fail("',' or '}'");
+        }
+        self.advance()?;
+        Ok((items, trailing_comma))
+    }
+
+    fn parameter(&mut self) -> Result<Parameter<'a>> {
+        let name = self.name()?;
+        self.take(":")?;
+        let type_name = self.type_name()?;
+        let node = self.node(name.span.start)?;
+        Ok(Parameter {
+            node,
+            name,
+            type_name,
+        })
+    }
+
     fn function(&mut self) -> Result<Function<'a>> {
         let start = self.take("fn")?.span.start;
         let name = self.name()?;
-        let parameters = self.list(|p| {
-            let name = p.name()?;
-            p.take(":")?;
-            let type_name = p.type_name()?;
-            let node = p.node(name.span.start)?;
-            Ok(Parameter {
-                node,
-                name,
-                type_name,
-            })
-        })?;
+        let parameters = self.list(Self::parameter)?;
         self.take("->")?;
         let return_type = self.type_name()?;
         let body = self.block()?;
@@ -377,8 +464,22 @@ impl<'a> Parser<'a> {
     }
 
     /// A parenthesized, comma-separated list without a trailing comma.
-    fn list<T>(&mut self, mut item: impl FnMut(&mut Self) -> Result<T>) -> Result<Vec<T>> {
+    fn list<T>(&mut self, item: impl FnMut(&mut Self) -> Result<T>) -> Result<Vec<T>> {
+        self.list_of(None, item)
+    }
+
+    /// `required` names the item that an empty list lacks.
+    fn list_of<T>(
+        &mut self,
+        required: Option<&str>,
+        mut item: impl FnMut(&mut Self) -> Result<T>,
+    ) -> Result<Vec<T>> {
         self.take("(")?;
+        if let Some(what) = required
+            && self.at(")")
+        {
+            return self.fail(what);
+        }
         let mut items = Vec::new();
         if !self.at(")") {
             items.push(item(self)?);
@@ -434,15 +535,18 @@ impl<'a> Parser<'a> {
     /// Parses what starts with an expression: a block's tail, an assignment, an
     /// `if`, or an expression with a semicolon.
     fn other_statement(&mut self) -> Result<Other<'a>> {
-        let value = if self.at("if") {
-            let value = match self.if_statement()? {
-                Other::Tail(value) => value,
-                statement => return Ok(statement),
+        let value = if self.at("if") || self.at("match") {
+            let value = match self.at("if") {
+                true => match self.if_statement()? {
+                    Other::Tail(value) => value,
+                    statement => return Ok(statement),
+                },
+                false => self.match_expression()?,
             };
-            // Without a token that continues it, `if ... else ...` is complete.
+            // Without a token that continues it, the expression is complete.
             let continues = self.current.kind == Kind::End
                 || self.current.kind == Kind::Fixed
-                    && (["}", ";", "["].contains(&self.current.text)
+                    && (["}", ";", "[", ".", "?"].contains(&self.current.text)
                         || precedence(self.current.text).is_some());
             if !continues {
                 let height = value.height;
@@ -600,9 +704,20 @@ impl<'a> Parser<'a> {
         self.expr(operator.span.start, kind)
     }
 
-    /// Indexes and slices after a complete operand.
+    /// Indexes, slices, fields, and `?` after a complete operand.
     fn postfix(&mut self, mut operand: Box<Expr<'a>>) -> Result<Box<Expr<'a>>> {
-        while self.at("[") {
+        while self.at("[") || self.at(".") || self.at("?") {
+            let start = operand.node.span.start;
+            if self.at("?") {
+                self.advance()?;
+                operand = self.expr(start, ExprKind::Try(operand))?;
+                continue;
+            }
+            if self.at(".") {
+                self.advance()?;
+                operand = self.member(operand)?;
+                continue;
+            }
             self.advance()?;
             let (index, end) = self.nested(|p| {
                 let index = p.expression(1)?;
@@ -613,7 +728,6 @@ impl<'a> Parser<'a> {
                 Ok((index, end))
             })?;
             self.take("]")?;
-            let start = operand.node.span.start;
             let kind = match end {
                 Some(end) => ExprKind::Slice {
                     array: operand,
@@ -625,6 +739,21 @@ impl<'a> Parser<'a> {
             operand = self.expr(start, kind)?;
         }
         Ok(operand)
+    }
+
+    fn member(&mut self, object: Box<Expr<'a>>) -> Result<Box<Expr<'a>>> {
+        let start = object.node.span.start;
+        let name = self.name()?;
+        let arguments = match self.at("(") {
+            true => Some(self.list(|p| Ok(*p.nested(|p| p.expression(1))?))?),
+            false => None,
+        };
+        let kind = ExprKind::Member {
+            object,
+            name,
+            arguments,
+        };
+        self.expr(start, kind)
     }
 
     /// The nested forms live in their own functions so that deep nesting does not
@@ -641,6 +770,8 @@ impl<'a> Parser<'a> {
             (Kind::Fixed, "(") => return self.parenthesized(),
             (Kind::Fixed, "if") => return self.if_expression(),
             (Kind::Fixed, "[") => return self.array(),
+            (Kind::Fixed, "match") => return self.match_expression(),
+            (Kind::Fixed, "Some" | "None" | "Ok" | "Err") => return self.name_or_call(),
             _ => return self.fail("expression"),
         };
         self.advance()?;
@@ -648,13 +779,84 @@ impl<'a> Parser<'a> {
     }
 
     fn name_or_call(&mut self) -> Result<Box<Expr<'a>>> {
-        let name = self.name()?;
+        let name = self.any_name()?;
         let start = name.span.start;
         if !self.at("(") {
             return self.expr(start, ExprKind::Name(name));
         }
-        let arguments = self.list(|p| Ok(*p.nested(|p| p.expression(1))?))?;
-        self.expr(start, ExprKind::Call(name, arguments))
+        // Either every argument has a name or none does; the first one decides.
+        let (mut names, mut named) = (Vec::new(), None);
+        let arguments = self.list(|p| {
+            let value = p.nested(|p| p.expression(1))?;
+            let bare = matches!(&value.kind, ExprKind::Name(n) if n.span == value.node.span);
+            let is_name = p.at("=") && bare && named != Some(false);
+            if named == Some(true) && !is_name {
+                return p.fail("'=' and a value");
+            }
+            named = Some(is_name);
+            match value.kind {
+                ExprKind::Name(name) if is_name => {
+                    p.advance()?;
+                    names.push(name);
+                    Ok(*p.nested(|p| p.expression(1))?)
+                }
+                _ => Ok(*value),
+            }
+        })?;
+        self.expr(
+            start,
+            match named {
+                Some(true) => ExprKind::Build(name, names.into_iter().zip(arguments).collect()),
+                _ => ExprKind::Call(name, arguments),
+            },
+        )
+    }
+
+    fn match_expression(&mut self) -> Result<Box<Expr<'a>>> {
+        let start = self.take("match")?.span.start;
+        let value = self.nested(|p| p.expression(1))?;
+        let (arms, _) = self.nested(|p| p.braced(Self::arm))?;
+        self.expr(start, ExprKind::Match(value, arms))
+    }
+
+    fn arm(&mut self) -> Result<Arm<'a>> {
+        let start = self.current.span.start;
+        let pattern = self.pattern()?;
+        self.take("=>")?;
+        let body = match self.at("{") {
+            true => ArmBody::Block(self.block()?),
+            false => ArmBody::Expression(self.expression(1)?),
+        };
+        let node = self.node(start)?;
+        Ok(Arm {
+            node,
+            pattern,
+            body,
+        })
+    }
+
+    fn pattern(&mut self) -> Result<Pattern<'a>> {
+        let start = self.current.span.start;
+        let is_case = ["Some", "None", "Ok", "Err"].iter().any(|c| self.at(c));
+        let name = if self.accept("_")? {
+            None
+        } else if is_case || self.current.kind == Kind::Identifier {
+            Some(self.any_name()?)
+        } else {
+            return self.fail("a case or '_'");
+        };
+        let mut binders = Vec::new();
+        if name.is_some() && self.at("(") {
+            binders = self.list_of(Some("a name or '_'"), |p| match p.accept("_")? {
+                true => Ok(None),
+                false => p.name().map(Some),
+            })?;
+        }
+        Ok(Pattern {
+            node: self.node(start)?,
+            name,
+            binders,
+        })
     }
 
     fn parenthesized(&mut self) -> Result<Box<Expr<'a>>> {

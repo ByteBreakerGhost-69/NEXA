@@ -1,0 +1,16 @@
+{
+  "vector_id": "P1-CASE-INVALID-001",
+  "input": "test-vectors/preview1/cases/invalid/match_incomplete.nx",
+  "tier": "PREVIEW_1",
+  "category": "type_check",
+  "expected_outcome": "REJECT",
+  "expected_diagnostic_code": "NEXA-TYPE-0007",
+  "expected": {
+    "line": 6,
+    "column": 3,
+    "end_line": 8,
+    "end_column": 4,
+    "artifact_emitted": false
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

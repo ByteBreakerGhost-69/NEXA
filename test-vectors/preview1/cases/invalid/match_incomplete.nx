@@ -1,0 +1,9 @@
+module preview.match_incomplete;
+
+enum Policy { Reject, Fill(F64) }
+
+fn main() -> F64 {
+  match Policy.Fill(1.0) {
+    Fill(x) => x,
+  }
+}

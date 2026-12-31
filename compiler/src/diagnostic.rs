@@ -25,6 +25,7 @@ pub enum Code {
     LossyConversion,
     LiteralOutOfRange,
     UndeterminedType,
+    MatchCoverage,
     ImmutableAssignment,
     UnsupportedFeature,
     ResourceLimit,
@@ -37,7 +38,7 @@ pub enum Code {
 }
 
 impl Code {
-    pub const ALL: [Code; 17] = [
+    pub const ALL: [Code; 18] = [
         Code::InvalidToken,
         Code::Parse,
         Code::DuplicateDeclaration,
@@ -46,6 +47,7 @@ impl Code {
         Code::LossyConversion,
         Code::LiteralOutOfRange,
         Code::UndeterminedType,
+        Code::MatchCoverage,
         Code::ImmutableAssignment,
         Code::UnsupportedFeature,
         Code::ResourceLimit,
@@ -67,6 +69,7 @@ impl Code {
             Code::LossyConversion => "NEXA-TYPE-0002",
             Code::LiteralOutOfRange => "NEXA-TYPE-0005",
             Code::UndeterminedType => "NEXA-TYPE-0006",
+            Code::MatchCoverage => "NEXA-TYPE-0007",
             Code::ImmutableAssignment => "NEXA-BIND-0001",
             Code::UnsupportedFeature => "NEXA-FEATURE-0001",
             Code::ResourceLimit => "NEXA-RESOURCE-0001",

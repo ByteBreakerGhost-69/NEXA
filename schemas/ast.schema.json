@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nexa.invalid/schemas/ast-0.2.schema.json",
+  "$id": "https://nexa.invalid/schemas/ast-0.3.schema.json",
   "title": "NEXA Syntax Tree, grammar v0.2",
   "type": "object",
   "additionalProperties": false,
@@ -39,6 +39,12 @@
           },
           {
             "$ref": "#/$defs/function"
+          },
+          {
+            "$ref": "#/$defs/record"
+          },
+          {
+            "$ref": "#/$defs/enum"
           }
         ]
       }
@@ -873,8 +879,335 @@
               "$ref": "#/$defs/expression"
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "record",
+            "fields"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Build"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "record": {
+              "$ref": "#/$defs/name"
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "value"
+                ],
+                "properties": {
+                  "name": {
+                    "$ref": "#/$defs/name"
+                  },
+                  "value": {
+                    "$ref": "#/$defs/expression"
+                  }
+                }
+              },
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "object",
+            "name",
+            "arguments"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Member"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "object": {
+              "$ref": "#/$defs/expression"
+            },
+            "name": {
+              "$ref": "#/$defs/name"
+            },
+            "arguments": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/expression"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "operand"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Try"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "operand": {
+              "$ref": "#/$defs/expression"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "value",
+            "arms"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Match"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "value": {
+              "$ref": "#/$defs/expression"
+            },
+            "arms": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/arm"
+              },
+              "minItems": 1
+            }
+          }
         }
       ]
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "span",
+        "name",
+        "fields"
+      ],
+      "properties": {
+        "kind": {
+          "const": "Record"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/parameter"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "enum": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "span",
+        "name",
+        "cases"
+      ],
+      "properties": {
+        "kind": {
+          "const": "Enum"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/case"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "span",
+        "name",
+        "types"
+      ],
+      "properties": {
+        "kind": {
+          "const": "Case"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/type_name"
+          }
+        }
+      }
+    },
+    "arm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "span",
+        "pattern",
+        "body"
+      ],
+      "properties": {
+        "kind": {
+          "const": "Arm"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "pattern": {
+          "$ref": "#/$defs/pattern"
+        },
+        "body": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/block"
+            },
+            {
+              "$ref": "#/$defs/expression"
+            }
+          ]
+        }
+      }
+    },
+    "pattern": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "span",
+        "name",
+        "binders"
+      ],
+      "properties": {
+        "kind": {
+          "const": "Pattern"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/name"
+            }
+          ]
+        },
+        "binders": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/name"
+              }
+            ]
+          }
+        }
+      }
     }
   }
 }

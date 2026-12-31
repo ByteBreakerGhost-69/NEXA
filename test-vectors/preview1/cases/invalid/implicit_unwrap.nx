@@ -1,0 +1,6 @@
+module preview.implicit_unwrap;
+
+fn main() -> F64 {
+  let income: Option<F64> = None;
+  income
+}

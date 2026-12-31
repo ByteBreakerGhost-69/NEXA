@@ -198,7 +198,7 @@ fn set_limit(options: &mut Options, setting: &str) -> Result<(), String> {
         "max_call_depth" => run.max_call_depth = value,
         "max_evaluation_depth" => run.max_evaluation_depth = value,
         "max_variables" => run.max_variables = value,
-        "max_array_bytes" => run.max_array_bytes = value,
+        "max_data_bytes" => run.max_data_bytes = value,
         _ => return Err(format!("unknown limit '{name}'")),
     }
     Ok(())
@@ -269,7 +269,7 @@ impl Output {
             Output::Value(value) => match value {
                 Value::Unit => String::new(),
                 Value::String(value) => format!("{value}\n"),
-                value => format!("{}\n", session::show(value, usize::MAX)),
+                value => format!("{}\n", value.show(usize::MAX)),
             },
         }
     }

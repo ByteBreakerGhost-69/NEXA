@@ -1,0 +1,25 @@
+module preview.errors;
+
+enum DataError { Empty, TooShort(I64) }
+
+fn mean(x: Array<F64>) -> Result<F64, DataError> {
+  if length(x) == 0 { Err(DataError.Empty) } else { Ok(sum(x) / to_f64(length(x))) }
+}
+
+fn variance(x: Array<F64>) -> Result<F64, DataError> {
+  let deviation = x - mean(x)?;
+  if length(x) < 2 {
+    return Err(DataError.TooShort(length(x)));
+  }
+  Ok(sum(deviation * deviation) / to_f64(length(x) - 1))
+}
+
+fn main() -> String {
+  match variance([5.0]) {
+    Ok(_) => "enough data",
+    Err(e) => match e {
+      Empty => "no data",
+      TooShort(_) => "one observation has no variance",
+    },
+  }
+}

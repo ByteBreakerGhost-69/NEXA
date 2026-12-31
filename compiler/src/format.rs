@@ -7,7 +7,9 @@
 use std::collections::HashMap;
 
 use crate::Options;
-use crate::ast::{Block, Expr, ExprKind, Item, Module, Statement, StatementKind, TypeName};
+use crate::ast::{
+    ArmBody, Block, Expr, ExprKind, Item, Module, Statement, StatementKind, TypeName,
+};
 use crate::diagnostic::{Diagnostic, Span};
 use crate::lex::{Kind, Lexer, Token};
 use crate::parse::parse_syntax;
@@ -112,8 +114,44 @@ impl Layout<'_> {
                     self.block(&function.body, 0);
                     after_import = false;
                 }
+                Item::Record(record) => {
+                    self.start_line(record.node.span.start, 0, true);
+                    let types = record.fields.iter().map(|f| &f.type_name);
+                    types.for_each(|t| self.type_name(t));
+                    let starts = record.fields.iter().map(|f| f.node.span.start);
+                    self.members(record.node.span, starts.collect(), record.trailing_comma);
+                    after_import = false;
+                }
+                Item::Enum(e) => {
+                    self.start_line(e.node.span.start, 0, true);
+                    let types = e.cases.iter().flat_map(|c| &c.types);
+                    types.for_each(|t| self.type_name(t));
+                    let starts = e.cases.iter().map(|c| c.node.span.start);
+                    self.members(e.node.span, starts.collect(), e.trailing_comma);
+                    after_import = false;
+                }
             }
         }
+    }
+
+    /// Fields or cases stand on one line, or on one line each after a trailing comma.
+    fn members(&mut self, span: Span, starts: Vec<usize>, trailing_comma: bool) {
+        if !trailing_comma && !self.has_comment(span) {
+            return;
+        }
+        for start in starts {
+            self.start_line(start, 1, false);
+        }
+        self.close(span.end - 1, 0);
+    }
+
+    fn close(&mut self, offset: usize, level: usize) {
+        let line = Line {
+            level,
+            separated: false,
+            closes_block: true,
+        };
+        self.lines.insert(offset, line);
     }
 
     fn type_name(&mut self, type_name: &TypeName) {
@@ -224,6 +262,34 @@ impl Layout<'_> {
                 self.expression(start, level);
                 self.expression(end, level);
             }
+            ExprKind::Build(_, fields) => {
+                for (_, value) in fields {
+                    self.expression(value, level);
+                }
+            }
+            ExprKind::Member {
+                object, arguments, ..
+            } => {
+                self.expression(object, level);
+                for argument in arguments.iter().flatten() {
+                    self.expression(argument, level);
+                }
+            }
+            ExprKind::Try(operand) => self.expression(operand, level),
+            ExprKind::Match(value, arms) => {
+                self.expression(value, level);
+                for arm in arms {
+                    self.start_line(arm.node.span.start, level + 1, false);
+                    match &arm.body {
+                        ArmBody::Block(body) => self.block(body, level + 1),
+                        ArmBody::Expression(body) => self.expression(body, level + 1),
+                    }
+                }
+                // Parentheses may widen the span, so the brace is searched for.
+                let inside = &self.source[..expr.node.span.end];
+                let brace = inside.rfind('}').expect("a match ends with a brace");
+                self.close(brace, level);
+            }
         }
     }
 
@@ -268,7 +334,12 @@ fn fits_one_line(condition: &Expr, then_block: &Block, else_block: &Block) -> bo
 /// Whether an expression contains an `if` or an array over several lines.
 fn needs_lines(expr: &Expr) -> bool {
     match &expr.kind {
-        ExprKind::If(..) => true,
+        ExprKind::If(..) | ExprKind::Match(..) => true,
+        ExprKind::Build(_, fields) => fields.iter().any(|f| needs_lines(&f.1)),
+        ExprKind::Member {
+            object, arguments, ..
+        } => needs_lines(object) || arguments.iter().flatten().any(needs_lines),
+        ExprKind::Try(operand) => needs_lines(operand),
         ExprKind::Call(_, arguments) => arguments.iter().any(needs_lines),
         ExprKind::Unary(_, operand) => needs_lines(operand),
         ExprKind::Binary(_, left, right) => needs_lines(left) || needs_lines(right),
@@ -403,19 +474,20 @@ fn is_fixed(token: Token, texts: &[&str]) -> bool {
 fn ends_operand(token: Token) -> bool {
     match token.kind {
         Kind::Identifier | Kind::Integer | Kind::Float | Kind::String => true,
-        Kind::Fixed => is_fixed(token, &[")", "]", "}", "true", "false"]),
+        Kind::Fixed => is_fixed(token, &[")", "]", "}", "true", "false", "?", "None"]),
         Kind::End => false,
     }
 }
 
 /// Whether two tokens on the same line are separated by a space.
 fn space_between(previous: Token, next: Token) -> bool {
-    if is_fixed(next, &[";", ",", ":", ")", "]", ".", ".."])
+    if is_fixed(next, &[";", ",", ":", ")", "]", ".", "..", "?"])
         || is_fixed(previous, &["(", "[", ".", ".."])
     {
         return false;
     }
-    if is_fixed(next, &["("]) && previous.kind == Kind::Identifier {
+    let callable = previous.kind == Kind::Identifier || is_fixed(previous, &["Some", "Ok", "Err"]);
+    if is_fixed(next, &["("]) && callable {
         return false;
     }
     // After an operand, `[` is an index; elsewhere it starts an array.

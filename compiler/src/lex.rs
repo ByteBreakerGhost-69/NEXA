@@ -7,16 +7,16 @@ use crate::diagnostic::{Code, Diagnostic, Span, Stage};
 
 const FIXED_WORDS: &[&str] = &[
     "module", "use", "as", "fn", "let", "var", "return", "for", "in", "if", "else", "and", "or",
-    "not", "true", "false", "Bool", "I64", "F64", "String", "Unit",
+    "not", "true", "false", "match", "record", "enum", "Some", "None", "Ok", "Err", "Bool", "I64",
+    "F64", "String", "Unit",
 ];
 const DEFERRED_WORDS: &[&str] = &[
-    "async", "await", "with", "contract", "while", "break", "continue", "type", "record", "enum",
-    "intent", "match", "Some", "None", "Ok", "Err",
+    "async", "await", "with", "contract", "while", "break", "continue", "type", "intent",
 ];
 // Two-character symbols come first, so the first match is the longest match.
 const SYMBOLS: &[&str] = &[
-    "->", "..", "==", "!=", "<=", ">=", "(", ")", "{", "}", "[", "]", ":", ";", ",", ".", "=", "<",
-    ">", "+", "-", "*", "/", "%",
+    "->", "=>", "..", "==", "!=", "<=", ">=", "(", ")", "{", "}", "[", "]", ":", ";", ",", ".",
+    "=", "<", ">", "+", "-", "*", "/", "%", "?",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,6 +85,11 @@ impl<'a> Lexer<'a> {
         }
         if first == '"' {
             return self.string(start);
+        }
+        // `_` stands alone in patterns and never starts a name.
+        if first == '_' && !rest[1..].starts_with(is_xid_continue) {
+            self.position += 1;
+            return Ok(self.token(Kind::Fixed, start));
         }
         if let Some(symbol) = SYMBOLS.iter().find(|s| rest.starts_with(**s)) {
             self.position += symbol.len();

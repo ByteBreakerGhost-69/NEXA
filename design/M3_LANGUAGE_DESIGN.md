@@ -1,6 +1,6 @@
 # M3 Language Design — Grammar v0.2
 
-**Status:** accepted on 2026-12-26 (ADR-016). Slice 1 is implemented: its rules are now in PRDs 02, 03, and 04, which take precedence. The rest is planned.
+**Status:** accepted on 2026-12-26 (ADR-016). Slices 1 to 3 are implemented: their rules are now in PRDs 02, 03, and 04, which take precedence. The rest is planned.
 **Decided by the project owner on 2026-12-25:** the first element has index 0, and `var` declares variables that can change.
 
 `design/grammar_check.py` reads the grammar in section 9 and every example in this file. It checks that each example has exactly one reading.
@@ -38,7 +38,7 @@ fn main() -> F64 {
 - A function sees only its own variables, so a change is never visible to its caller.
 - `for x in array { }` visits each element in order. The array, like the bounds of a range, is evaluated once, before the first round.
 - `if` without `else` is a statement. Its block has type `Unit`.
-- `if`, `match`, and `for` statements need no semicolon. Without one, an `if` or `match` statement must have type `Unit`, so a forgotten `return` is an error instead of a lost value. A following `-` or `[` still continues the expression, as it does today, so `if a { 1 } else { 2 } - 3` keeps its meaning.
+- `if`, `match`, and `for` statements need no semicolon. Without one, an `if` or `match` statement must have type `Unit`, so a forgotten `return` is an error instead of a lost value. A following `-`, `[`, `.`, or `?` still continues the expression, as it does today, so `if a { 1 } else { 2 } - 3` keeps its meaning.
 
 **Order of evaluation stays left to right.** An `if` inside an expression may assign to a variable that the expression has already read. The earlier read keeps the earlier value. ADR-003 lets the compiler hand a variable's storage over late; it may do so only when nothing assigns to that variable in between.
 
@@ -309,7 +309,7 @@ assignment      = identifier, [ "[", expression, [ ",", expression ], "]" | ".",
 return_stmt     = "return", [ expression ], ";" ;
 for_stmt        = "for", identifier, "in", expression, [ "..", expression ], block ;
 if_stmt         = "if", expression, block ;
-block_stmt      = ( if_expr | match_expr ), ? next token is not "}" "-" "[" ? ;
+block_stmt      = ( if_expr | match_expr ), ? next token is not "}" "-" "[" "." "?" ? ;
 expression_stmt = expression, ";" ;
 
 expression      = logical_and, { "or", logical_and } ;
@@ -323,8 +323,8 @@ index           = expression, [ ( ".." | "," ), expression ] ;
 primary         = integer_literal | float_literal | string_literal | "true" | "false"
                 | identifier, [ arguments ] | "(", expression, ")" | array_literal
                 | if_expr | match_expr ;
-arguments       = "(", [ argument, { ",", argument } ], ")" ;
-argument        = [ identifier, "=" ], expression ;
+arguments       = "(", [ expression, { ",", expression } | field, { ",", field } ], ")" ;
+field           = identifier, "=", expression ;
 array_literal   = "[", [ expression, { ",", expression }, [ "," ] ], "]" ;
 if_expr         = "if", expression, block, "else", block ;
 match_expr      = "match", expression, "{", arm, { ",", arm }, [ "," ], "}" ;
@@ -347,7 +347,7 @@ binder          = "_" | identifier ;
 
 ## 11. Limits
 - Array operations repeat work without a loop. Each element they handle counts as one iteration of `max_loop_iterations`; otherwise that limit would no longer bound a run.
-- A new limit, `max_array_bytes`, bounds the memory of all arrays, counted from their number, lengths, and element sizes, so that the outcome does not depend on the machine.
+- A new limit, `max_data_bytes`, bounds the memory of all arrays, records, and cases, counted from their number, lengths, and element sizes, so that the outcome does not depend on the machine.
 - A copy that ADR-003 requires is not counted. A program can still be slow within its limits.
 
 ## 12. Beyond the catalog

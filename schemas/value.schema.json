@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nexa.invalid/schemas/value-0.2.schema.json",
+  "$id": "https://nexa.invalid/schemas/value-0.3.schema.json",
   "title": "NEXA run-time value",
   "oneOf": [
     {
@@ -93,30 +93,61 @@
       "properties": {
         "type": {
           "type": "string",
-          "pattern": "^(Array<)+(Bool|I64|F64|String)>+$"
+          "pattern": "^Array<.+>$"
         },
         "value": {
           "$ref": "#/$defs/elements"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "value"
+      ],
+      "properties": {
+        "type": {
+          "description": "The name of a record or enum, or an Option or Result.",
+          "type": "string",
+          "pattern": "^(?!(Unit|Bool|I64|F64|String)$|Array<).+$"
+        },
+        "value": {
+          "$ref": "#/$defs/composite"
         }
       }
     }
   ],
   "$defs": {
     "elements": {
-      "description": "Elements in the form of their type: true or false for Bool, decimal text for I64 and F64, text for String, and a list for an inner array.",
       "type": "array",
       "items": {
-        "oneOf": [
-          {
-            "type": "boolean"
-          },
-          {
-            "type": "string"
-          },
-          {
-            "$ref": "#/$defs/elements"
-          }
-        ]
+        "$ref": "#/$defs/part"
+      }
+    },
+    "part": {
+      "description": "A value in the form of its type: true or false for Bool, decimal text for I64 and F64, text for String, a list for an array.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/elements"
+        },
+        {
+          "$ref": "#/$defs/composite"
+        }
+      ]
+    },
+    "composite": {
+      "description": "A case has the keys case and values. A record has its fields as keys.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/part"
       }
     }
   }

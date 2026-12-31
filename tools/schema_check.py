@@ -162,7 +162,7 @@ def main():
 
     if len(sys.argv) > 1:
         counts = {"ast": 0, "hir": 0, "result": 0, "diagnostics": 0}
-        for path in sorted([*vectors.glob("mvp/**/*.nx"), *vectors.glob("preview1/arrays/**/*.nx")]):
+        for path in sorted([*vectors.glob("mvp/**/*.nx"), *vectors.glob("preview1/arrays/**/*.nx"), *vectors.glob("preview1/missing/**/*.nx"), *vectors.glob("preview1/cases/**/*.nx")]):
             for command, result in (("parse", "ast"), ("check", "hir"), ("run", "result")):
                 arguments = [Path(sys.argv[1]).resolve(), command, "--json", path.as_posix()]
                 output = json.loads(subprocess.run(arguments, capture_output=True).stdout)

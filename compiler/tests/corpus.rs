@@ -29,6 +29,8 @@ fn vectors() -> Vec<(String, String, Vec<u8>)> {
         let parts = [
             "test-vectors/mvp/",
             "test-vectors/preview1/arrays/",
+            "test-vectors/preview1/cases/",
+            "test-vectors/preview1/missing/",
             "examples/mvp/",
         ];
         if parts.iter().any(|p| input.starts_with(p)) && input.ends_with(".nx") {
@@ -97,6 +99,7 @@ fn is_result(value: &Value, expected: &str) -> bool {
         Value::Bool(value) => value.to_string() == expected,
         Value::I64(value) => value.to_string() == expected,
         Value::F64(value) => format!("{value:?}") == expected,
+        Value::String(value) => **value == *expected,
         _ => false,
     }
 }
@@ -137,7 +140,7 @@ fn every_source_vector_has_its_expected_outcome() {
     println!("completed {completed}, rejected {rejected}, failed {failed}");
     assert_eq!(
         (completed, rejected, failed),
-        (25, 21, 11),
+        (29, 25, 11),
         "corpus changed"
     );
 }
