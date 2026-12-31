@@ -1,6 +1,6 @@
 # M3 Language Design — Grammar v0.2
 
-**Status:** accepted on 2026-12-26 (ADR-016). Slices 1 to 4 are implemented: their rules are now in PRDs 02, 03, and 04, which take precedence. The rest is planned.
+**Status:** accepted on 2026-12-26 (ADR-016). Slices 1 to 5 are implemented: their rules are now in PRDs 02, 03, and 04, which take precedence. The rest is planned.
 **Decided by the project owner on 2026-12-25:** the first element has index 0, and `var` declares variables that can change.
 
 `design/grammar_check.py` reads the grammar in section 9 and every example in this file. It checks that each example has exactly one reading.

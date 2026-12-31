@@ -1,0 +1,11 @@
+module preview.dynamic_size;
+
+fn first(x: Array<F64, 3>) -> F64 {
+  x[0]
+}
+
+fn main() -> F64 {
+  var x: Array<F64> = [];
+  x = push(x, 1.0);
+  first(x)
+}

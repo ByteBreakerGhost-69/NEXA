@@ -93,6 +93,13 @@ Units, currencies, dates, and probabilities, M3 slice 4:
 - `Probability` and `Date` have no arithmetic. `to_f64` also takes a `Probability`, and an `I64` quantity, which keeps its unit.
 - NEXA knows no relation between units, such as 1000 meters in a kilometer. A program states it as a factor.
 
+Sizes and matrices, M3 slice 5:
+- `Array<T, n>` is an array of length `n`, and `Matrix<F64, r, c>` a matrix with `r` rows and `c` columns. Without sizes, they are known only when the program runs. A matrix holds `F64` without units or missing values.
+- The checker knows the length of an array literal, of `repeat` and a slice with literal numbers, and of results that follow from these. A `var` without a written type, `push`, and branches or elements with different lengths forget it.
+- Two sizes that are both known and differ are `NEXA-SHAPE-0001`. A value with a known size can stand where the type states none. A value with an unknown size can stand where the type states one, and is checked when the program runs. That does not apply to arrays inside other values, which are `NEXA-TYPE-0001`.
+- `==` and `!=` accept arrays and matrices of different sizes, which are not equal.
+- `*` and `/` between two matrices are `NEXA-TYPE-0001`, and the message names `multiply`. So is arithmetic between a matrix and an array.
+
 The definitions of all types are resolved first, then all function signatures, and then the function bodies in source order.
 
 ## 5. Unit and currency distinction

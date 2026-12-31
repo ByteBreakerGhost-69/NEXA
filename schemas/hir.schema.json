@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nexa.invalid/schemas/hir-0.4.schema.json",
+  "$id": "https://nexa.invalid/schemas/hir-0.5.schema.json",
   "title": "NEXA HIR, typed and resolved program",
   "type": "object",
   "additionalProperties": false,
@@ -304,6 +304,7 @@
             "span",
             "local",
             "index",
+            "cell",
             "field",
             "value"
           ],
@@ -344,6 +345,22 @@
                 {
                   "type": "integer",
                   "minimum": 0
+                }
+              ]
+            },
+            "cell": {
+              "description": "Row and column of the matrix value that changes.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/expression"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
                 }
               ]
             }
@@ -1194,6 +1211,74 @@
               },
               "minItems": 1,
               "maxItems": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "operands"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Fit"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "$ref": "#/$defs/type"
+            },
+            "operands": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expression"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "operands"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Cell"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "$ref": "#/$defs/type"
+            },
+            "operands": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expression"
+              },
+              "minItems": 3,
+              "maxItems": 3
             }
           }
         }

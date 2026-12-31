@@ -11,6 +11,7 @@ use crate::hir::{
     Arithmetic, Arm, Block, Builtin, Comparison, Expr, ExprKind, Function, FunctionId, LocalId,
     Logic, Part, Program, Read, Statement, StatementKind, Type,
 };
+use crate::matrix::Matrix;
 use crate::value::{Composite, Value};
 use crate::{Options, RunLimits};
 
@@ -207,6 +208,11 @@ impl Interpreter<'_> {
                 part: Part::Field(field),
                 value,
             } => self.assign_field(statement.node.span, *local, *field, value),
+            StatementKind::Assign {
+                local,
+                part: Part::Cell(row, column),
+                value,
+            } => self.assign_cell(*local, row, column, value),
             StatementKind::If(condition, then_block) => match self.bool(condition)? {
                 true => self.block(then_block).map(drop),
                 false => Ok(()),
@@ -270,9 +276,45 @@ impl Interpreter<'_> {
         let Value::Array(array) = self.slot(local) else {
             unreachable!("the checker requires an array")
         };
-        let position = inside(position, array, index.node.span)?;
+        let position = inside(position, array.len(), "", index.node.span)?;
         let result = array.set(position, value, memory);
         result.map_err(|f| self.failed(f, index.node.span))
+    }
+
+    fn assign_cell(
+        &mut self,
+        local: LocalId,
+        row: &Expr,
+        column: &Expr,
+        value: &Expr,
+    ) -> Evaluation<()> {
+        let (i, j) = (self.i64(row)?, self.i64(column)?);
+        let value = self.expression(value)?;
+        let memory = self.memory;
+        let Value::Matrix(matrix) = self.slot(local) else {
+            unreachable!("the checker requires a matrix")
+        };
+        let position = cell_position(matrix, (i, row), (j, column))?;
+        let result = matrix.values.set(position, value, memory);
+        result.map_err(|f| self.failed(f, row.node.span))
+    }
+
+    fn cell(&mut self, matrix: &Expr, row: &Expr, column: &Expr) -> Evaluation<Value> {
+        let early = self.early(matrix)?;
+        let (i, j) = (self.i64(row)?, self.i64(column)?);
+        let read = |matrix: &Matrix| {
+            let position = cell_position(matrix, (i, row), (j, column))?;
+            Ok(matrix.values.get(position).expect("the cell is inside"))
+        };
+        // Reads the cell in place where the variable is used again later.
+        if let ExprKind::Local(read_later) = matrix.kind
+            && read_later.late
+            && !read_later.last
+        {
+            return read(as_matrix(self.slot(read_later.local)));
+        }
+        let matrix = self.late(matrix, early);
+        read(as_matrix(&matrix))
     }
 
     fn assign_field(
@@ -326,6 +368,11 @@ impl Interpreter<'_> {
             ExprKind::Try(operand, returned) => self.propagate(e.node.span, operand, returned),
             ExprKind::Match(value, arms) => self.match_arms(value, arms),
             ExprKind::Tag(value) => self.expression(value),
+            ExprKind::Fit(value) => {
+                let value = self.expression(value)?;
+                fit(value, &e.ty, e.node.span)
+            }
+            ExprKind::Cell(matrix, row, column) => self.cell(matrix, row, column),
             ExprKind::Call(id, arguments) => self.call(e.node.span, *id, arguments),
             ExprKind::Negate(operand) => self.negate(e, operand),
             ExprKind::Not(operand) => Ok(Value::Bool(!self.bool(operand)?)),
@@ -431,12 +478,25 @@ impl Interpreter<'_> {
                 let message = format!("The arrays have different lengths, {a} and {b}");
                 error(Code::ShapeMismatch, &message, span)
             }
+            Failure::Sizes(a, b) => {
+                let message = format!(
+                    "The matrices have different sizes, {} x {} and {} x {}",
+                    a.0, a.1, b.0, b.1
+                );
+                error(Code::ShapeMismatch, &message, span)
+            }
+            Failure::Column(index, found, expected) => {
+                let message = format!(
+                    "Column {index} has the length {found}, and the first column has {expected}"
+                );
+                error(Code::ShapeMismatch, &message, span)
+            }
             Failure::Memory => exceeded("max_data_bytes", self.limits.max_data_bytes, span),
         }
     }
 
     fn array_literal(&mut self, e: &Expr, elements: &[Expr]) -> Evaluation<Value> {
-        let Type::Array(element) = &e.ty else {
+        let Type::Array(element, _) = &e.ty else {
             unreachable!("an array has an array type")
         };
         let filling = Array::fill(element, elements.len(), self.memory);
@@ -460,13 +520,13 @@ impl Interpreter<'_> {
             let Value::Array(array) = self.slot(read.local) else {
                 unreachable!("the checker requires an array")
             };
-            let position = inside(position, array, span)?;
+            let position = inside(position, array.len(), "", span)?;
             let element = array.element(position, memory);
             return element.map_err(|f| self.failed(f, span));
         }
         let (array, index) = self.pair(array, index)?;
         let array = as_array(array);
-        let position = inside(as_i64(index), &array, span)?;
+        let position = inside(as_i64(index), array.len(), "", span)?;
         let element = array.element(position, self.memory);
         element.map_err(|f| self.failed(f, span))
     }
@@ -531,7 +591,7 @@ impl Interpreter<'_> {
                 if builtin == Builtin::CountMissing {
                     return Ok(Value::I64(array.count_missing() as i64));
                 }
-                let Type::Array(element) = &e.ty else {
+                let Type::Array(element, _) = &e.ty else {
                     unreachable!("the result is an array")
                 };
                 let present = array.present(element, self.memory);
@@ -540,7 +600,7 @@ impl Interpreter<'_> {
             Builtin::FillMissing => {
                 let (array, value) = (as_array(next()), next());
                 self.count(array.len() as u64, span)?;
-                let Type::Array(element) = &e.ty else {
+                let Type::Array(element, _) = &e.ty else {
                     unreachable!("the result is an array")
                 };
                 let filled = array.fill_missing(value, element, self.memory);
@@ -583,6 +643,47 @@ impl Interpreter<'_> {
                 let (amount, given) = (next(), next());
                 let (factor, _) = rate(&given).expect("checked when it was built");
                 self.combine(e, Arithmetic::Multiply, amount, Value::F64(factor))
+            }
+            Builtin::Matrix => {
+                let columns = as_array(next());
+                let mut cells = 0_u64;
+                for column in columns.iter() {
+                    cells += as_array(column).len() as u64 + 1;
+                    // Stops early, because many columns can share one long array.
+                    if cells > self.limits.max_loop_iterations {
+                        break;
+                    }
+                }
+                self.count(cells, span)?;
+                let matrix = Matrix::from_columns(&columns, self.memory);
+                let matrix = matrix.map_err(|f| self.failed(f, span))?;
+                Ok(Value::Matrix(Box::new(matrix)))
+            }
+            Builtin::Column => {
+                let (matrix, column) = (next(), as_i64(next()));
+                let matrix = as_matrix(&matrix);
+                let at = arguments[1].node.span;
+                let position = inside(column, matrix.columns, "column", at)?;
+                Ok(Value::Array(matrix.column(position)))
+            }
+            Builtin::RowCount => Ok(Value::I64(as_matrix(&next()).rows as i64)),
+            Builtin::ColumnCount => Ok(Value::I64(as_matrix(&next()).columns as i64)),
+            Builtin::Multiply => {
+                let (a, b) = (next(), next());
+                let (a, b) = (as_matrix(&a), as_matrix(&b));
+                if a.columns != b.rows {
+                    let message = format!(
+                        "Cannot multiply: the first matrix has {} columns, the second {} rows",
+                        a.columns, b.rows
+                    );
+                    return Err(error(Code::ShapeMismatch, &message, span));
+                }
+                let work = [a.rows, a.columns.max(1), b.columns].map(|n| n as u64);
+                let work = work.into_iter().fold(1, u64::saturating_mul);
+                self.count(work, span)?;
+                let product = a.multiply(b, self.memory);
+                let product = product.map_err(|f| self.failed(f, span))?;
+                Ok(Value::Matrix(Box::new(product)))
             }
             Builtin::ToF64 => {
                 let value = as_i64(next());
@@ -702,6 +803,12 @@ impl Interpreter<'_> {
                 self.count(array.len() as u64, span)?;
                 array::negate(array, self.memory)
             }
+            Value::Matrix(mut matrix) => {
+                self.count(matrix.values.len() as u64, span)?;
+                let values = array::negate(matrix.values, self.memory);
+                matrix.values = as_array(values.map_err(|f| self.failed(f, span))?);
+                Ok(Value::Matrix(matrix))
+            }
             option => match Operand::new(option) {
                 Operand::Number(Value::F64(value)) => value.negate().map(Value::F64),
                 Operand::Number(Value::I64(value)) => value.negate().map(Value::I64),
@@ -731,12 +838,49 @@ impl Interpreter<'_> {
         right: Value,
     ) -> Evaluation<Value> {
         let span = e.node.span;
+        if matches!(e.ty, Type::Matrix(..)) {
+            return self.combine_matrices(e, operator, left, right);
+        }
         let result = match (left, right) {
             (Value::F64(a), Value::F64(b)) => f64::apply(operator, a, b).map(Value::F64),
             (Value::I64(a), Value::I64(b)) => i64::apply(operator, a, b).map(Value::I64),
             (a, b) => return self.wide_arithmetic(e, operator, Operand::new(a), Operand::new(b)),
         };
         result.map_err(|f| self.failed(f, span))
+    }
+
+    /// Works on the cells as on an array.
+    fn combine_matrices(
+        &mut self,
+        e: &Expr,
+        operator: Arithmetic,
+        left: Value,
+        right: Value,
+    ) -> Evaluation<Value> {
+        let span = e.node.span;
+        let mut sizes: Vec<(usize, usize)> = Vec::new();
+        let mut cells = |value| match value {
+            Value::Matrix(matrix) => {
+                sizes.push((matrix.rows, matrix.columns));
+                Operand::Array(matrix.values)
+            }
+            number => Operand::Number(number),
+        };
+        let (left, right) = (cells(left), cells(right));
+        if let [a, b] = sizes[..]
+            && a != b
+        {
+            return Err(self.failed(Failure::Sizes(a, b), span));
+        }
+        let (rows, columns) = sizes[0];
+        self.count((rows * columns) as u64, span)?;
+        let values = array::arithmetic(operator, left, right, self.memory);
+        let values = as_array(values.map_err(|f| self.failed(f, span))?);
+        Ok(Value::Matrix(Box::new(Matrix {
+            values,
+            rows,
+            columns,
+        })))
     }
 
     /// Arithmetic with arrays or values that may be missing.
@@ -759,7 +903,7 @@ impl Interpreter<'_> {
                 self.count(shorter, span)?;
                 let result = array::arithmetic(operator, left, right, memory);
                 match &e.ty {
-                    Type::Array(element) if matches!(**element, Type::Option(_)) => {
+                    Type::Array(element, _) if matches!(**element, Type::Option(_)) => {
                         result.and_then(|r| array::allow_missing(r, memory))
                     }
                     _ => result,
@@ -798,7 +942,10 @@ impl Interpreter<'_> {
         left: Value,
         right: Value,
     ) -> Evaluation<Value> {
-        if matches!(left, Value::Array(_) | Value::Composite(_)) {
+        if matches!(
+            left,
+            Value::Array(_) | Value::Matrix(_) | Value::Composite(_)
+        ) {
             let max = self.limits.max_loop_iterations;
             let available = max.saturating_sub(self.iterations);
             let mut budget = available;
@@ -866,14 +1013,47 @@ fn as_i64(value: Value) -> i64 {
     }
 }
 
-/// Checks that an index is inside an array.
-fn inside(index: i64, array: &Array, span: Span) -> Evaluation<usize> {
-    let position = usize::try_from(index).ok().filter(|i| *i < array.len());
+fn as_matrix(value: &Value) -> &Matrix {
+    match value {
+        Value::Matrix(matrix) => matrix,
+        value => unreachable!("the checker requires a matrix, not {value:?}"),
+    }
+}
+
+/// Checks that an index is less than a length. `what` says what is counted.
+fn inside(index: i64, length: usize, what: &str, span: Span) -> Evaluation<usize> {
+    let position = usize::try_from(index).ok().filter(|i| *i < length);
     position.ok_or_else(|| {
-        let length = array.len();
-        let message = format!("Index {index} is outside an array of length {length}");
+        let message = match what {
+            "" => format!("Index {index} is outside an array of length {length}"),
+            what => format!("There is no {what} {index} in a matrix with {length} {what}s"),
+        };
         error(Code::IndexOutOfRange, &message, span)
     })
+}
+
+fn cell_position(matrix: &Matrix, row: (i64, &Expr), column: (i64, &Expr)) -> Evaluation<usize> {
+    let i = inside(row.0, matrix.rows, "row", row.1.node.span)?;
+    let j = inside(column.0, matrix.columns, "column", column.1.node.span)?;
+    Ok(matrix.position(i, j))
+}
+
+/// Checks the sizes that a type requires of a value.
+fn fit(value: Value, ty: &Type, span: Span) -> Evaluation<Value> {
+    let differs = |wanted: Option<u64>, found: usize| wanted.is_some_and(|n| n != found as u64);
+    let found = match (&value, ty) {
+        (Value::Array(array), Type::Array(_, length)) if differs(*length, array.len()) => {
+            format!("an array of length {}", array.len())
+        }
+        (Value::Matrix(m), Type::Matrix(rows, columns))
+            if differs(*rows, m.rows) || differs(*columns, m.columns) =>
+        {
+            format!("a matrix of size {} x {}", m.rows, m.columns)
+        }
+        _ => return Ok(value),
+    };
+    let message = format!("Expected {ty}, found {found}");
+    Err(error(Code::ShapeMismatch, &message, span))
 }
 
 #[cfg(test)]

@@ -118,6 +118,7 @@ fn is_target(e: &Expr) -> bool {
     match &e.kind {
         ExprKind::Name(name) => name.span == e.node.span,
         ExprKind::Index(array, _)
+        | ExprKind::Cell { matrix: array, .. }
         | ExprKind::Member {
             object: array,
             arguments: None,
@@ -243,7 +244,16 @@ impl<'a> Parser<'a> {
                 elements.iter().map(|e| e.height).max().unwrap_or(0)
             }
             ExprKind::Index(array, index) => array.height.max(index.height),
-            ExprKind::Slice { array, start, end } => array.height.max(start.height).max(end.height),
+            ExprKind::Slice {
+                array: a,
+                start: b,
+                end: c,
+            }
+            | ExprKind::Cell {
+                matrix: a,
+                row: b,
+                column: c,
+            } => a.height.max(b.height).max(c.height),
             ExprKind::Build(_, fields) => fields.iter().map(|f| f.1.height).max().unwrap_or(0),
             ExprKind::Member {
                 object, arguments, ..
@@ -767,16 +777,22 @@ impl<'a> Parser<'a> {
                 continue;
             }
             self.advance()?;
-            let (index, end) = self.nested(|p| {
+            let (index, end, is_cell) = self.nested(|p| {
                 let index = p.expression(1)?;
-                let end = match p.accept("..")? {
+                let is_cell = p.at(",");
+                let end = match p.accept("..")? || p.accept(",")? {
                     true => Some(p.expression(1)?),
                     false => None,
                 };
-                Ok((index, end))
+                Ok((index, end, is_cell))
             })?;
             self.take("]")?;
             let kind = match end {
+                Some(column) if is_cell => ExprKind::Cell {
+                    matrix: operand,
+                    row: index,
+                    column,
+                },
                 Some(end) => ExprKind::Slice {
                     array: operand,
                     start: index,

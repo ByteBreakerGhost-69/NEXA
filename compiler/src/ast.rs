@@ -8,7 +8,7 @@ use crate::diagnostic::Span;
 use crate::json;
 
 /// Version of `schemas/ast.schema.json` that [`Module::to_json`] follows.
-pub const SCHEMA_VERSION: &str = "0.4";
+pub const SCHEMA_VERSION: &str = "0.5";
 
 /// Identity and position of a node. IDs are assigned in parse order, so the same
 /// source and grammar version always produce the same IDs.
@@ -203,6 +203,12 @@ pub enum ExprKind<'a> {
         array: Box<Expr<'a>>,
         start: Box<Expr<'a>>,
         end: Box<Expr<'a>>,
+    },
+    /// `matrix[row, column]`
+    Cell {
+        matrix: Box<Expr<'a>>,
+        row: Box<Expr<'a>>,
+        column: Box<Expr<'a>>,
     },
     /// A call with the name of every argument, which builds a record.
     Build(Name<'a>, Vec<(Name<'a>, Expr<'a>)>),
@@ -588,6 +594,19 @@ fn expression(out: &mut String, e: &Expr) {
             expression(out, value);
             out.push_str(",\"arms\":");
             json::array(out, arms, arm);
+        }
+        ExprKind::Cell {
+            matrix,
+            row,
+            column,
+        } => {
+            open(out, "Cell", e.node);
+            out.push_str(",\"matrix\":");
+            expression(out, matrix);
+            out.push_str(",\"row\":");
+            expression(out, row);
+            out.push_str(",\"column\":");
+            expression(out, column);
         }
         ExprKind::Slice { array, start, end } => {
             open(out, "Slice", e.node);

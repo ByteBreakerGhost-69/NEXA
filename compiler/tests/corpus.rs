@@ -33,6 +33,7 @@ fn vectors() -> Vec<(String, String, Vec<u8>)> {
             "test-vectors/preview1/missing/",
             "test-vectors/preview1/domain/",
             "test-vectors/preview1/types/",
+            "test-vectors/preview1/shapes/",
             "examples/mvp/",
         ];
         if parts.iter().any(|p| input.starts_with(p)) && input.ends_with(".nx") {
@@ -142,7 +143,7 @@ fn every_source_vector_has_its_expected_outcome() {
     println!("completed {completed}, rejected {rejected}, failed {failed}");
     assert_eq!(
         (completed, rejected, failed),
-        (34, 29, 12),
+        (36, 31, 13),
         "corpus changed"
     );
 }

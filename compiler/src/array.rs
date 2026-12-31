@@ -20,6 +20,10 @@ pub(crate) enum Failure {
     Overflow(Option<usize>),
     DivisionByZero(Option<usize>),
     Lengths(usize, usize),
+    /// Rows and columns of two matrices.
+    Sizes((usize, usize), (usize, usize)),
+    /// The position and length of a column, and the length of the first one.
+    Column(usize, usize, usize),
     Memory,
 }
 
@@ -148,12 +152,13 @@ fn element_bytes(ty: &Type) -> u64 {
         Type::Bool => 1,
         Type::I64 | Type::F64 => 8,
         Type::String => 16,
-        Type::Array(_) => 24,
+        Type::Array(..) => 24,
         Type::Option(_)
         | Type::Result(_)
         | Type::Record(_)
         | Type::Enum(_)
-        | Type::ExchangeRate(_) => VALUE_BYTES,
+        | Type::ExchangeRate(_)
+        | Type::Matrix(..) => VALUE_BYTES,
         _ => unreachable!("{ty} is not stored in arrays"),
     }
 }
@@ -166,7 +171,7 @@ pub(crate) enum Elements {
     String(Vec<Arc<str>>),
     /// Keeps the type of its elements, which an empty buffer does not show.
     Array(Type, Vec<Array>),
-    /// Records and cases, with their type.
+    /// Records, cases, and matrices, with their type.
     Composite(Type, Vec<Value>),
 }
 
@@ -191,12 +196,17 @@ impl Elements {
             Type::I64 => Elements::I64(Vec::with_capacity(n)),
             Type::F64 => Elements::F64(Vec::with_capacity(n)),
             Type::String => Elements::String(Vec::with_capacity(n)),
-            Type::Array(_) => Elements::Array(ty.clone(), Vec::with_capacity(n)),
+            Type::Array(element, _) => {
+                // The arrays inside may have different lengths.
+                let ty = Type::Array(element.clone(), None);
+                Elements::Array(ty, Vec::with_capacity(n))
+            }
             Type::Option(_)
             | Type::Result(_)
             | Type::Record(_)
             | Type::Enum(_)
-            | Type::ExchangeRate(_) => Elements::Composite(ty.clone(), Vec::with_capacity(n)),
+            | Type::ExchangeRate(_)
+            | Type::Matrix(..) => Elements::Composite(ty.clone(), Vec::with_capacity(n)),
             _ => unreachable!("{ty} is not stored in arrays"),
         }
     }
@@ -218,7 +228,7 @@ impl Elements {
             (Elements::F64(v), Value::F64(x)) => v.push(x),
             (Elements::String(v), Value::String(x)) => v.push(x),
             (Elements::Array(_, v), Value::Array(x)) => v.push(x),
-            (Elements::Composite(_, v), x @ Value::Composite(_)) => v.push(x),
+            (Elements::Composite(_, v), x @ (Value::Composite(_) | Value::Matrix(_))) => v.push(x),
             _ => unreachable!("the checker requires equal types"),
         }
     }
@@ -230,7 +240,7 @@ impl Elements {
             (Elements::F64(v), Value::F64(x)) => v[i] = x,
             (Elements::String(v), Value::String(x)) => v[i] = x,
             (Elements::Array(_, v), Value::Array(x)) => v[i] = x,
-            (Elements::Composite(_, v), x @ Value::Composite(_)) => v[i] = x,
+            (Elements::Composite(_, v), x @ (Value::Composite(_) | Value::Matrix(_))) => v[i] = x,
             _ => unreachable!("the checker requires equal types"),
         }
     }
@@ -409,6 +419,26 @@ impl Array {
     pub(crate) fn fill(element: &Type, length: usize, memory: &Memory) -> Result<Filling> {
         let charge = memory.reserve(element, length)?;
         Ok(Filling(Buffer::with_capacity(element, length, charge)))
+    }
+
+    /// An array of `length` numbers that `fill` writes.
+    pub(crate) fn numbers(
+        length: usize,
+        memory: &Memory,
+        fill: impl FnOnce(&mut Vec<f64>),
+    ) -> Result<Array> {
+        let charge = memory.reserve(&Type::F64, length)?;
+        let mut numbers = Vec::with_capacity(length);
+        fill(&mut numbers);
+        assert_eq!(numbers.len(), length, "the counted length");
+        let elements = Elements::F64(numbers);
+        let present = None;
+        Ok(Filling(Buffer {
+            elements,
+            present,
+            charge,
+        })
+        .finish())
     }
 
     pub fn len(&self) -> usize {

@@ -127,7 +127,7 @@ impl<'a> Checker<'a> {
             }
             Label::Unit => {
                 let mut d = mismatch("I64 or F64", &value.ty, at);
-                if matches!(value.ty, Type::Array(_) | Type::Option(_)) {
+                if matches!(value.ty, Type::Array(..) | Type::Option(_)) {
                     let name = shorten(&name.text);
                     d.message += &format!("; multiply it by {name}(1.0) instead");
                 }

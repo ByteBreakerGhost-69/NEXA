@@ -1,0 +1,16 @@
+{
+  "vector_id": "P1-SHAPE-INVALID-003",
+  "input": "test-vectors/preview1/shapes/invalid/dynamic_size.nx",
+  "tier": "PREVIEW_1",
+  "category": "execution",
+  "expected_outcome": "RUNTIME_ERROR",
+  "expected_diagnostic_code": "NEXA-SHAPE-0001",
+  "expected": {
+    "line": 10,
+    "column": 9,
+    "end_line": 10,
+    "end_column": 10,
+    "artifact_emitted": false
+  },
+  "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
+}

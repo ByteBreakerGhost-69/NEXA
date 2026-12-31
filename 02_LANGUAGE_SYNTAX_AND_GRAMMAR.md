@@ -124,7 +124,7 @@ A contract is part of the same function declaration, not a free-standing declara
 ### 4.5 Grammar v0.2 (Preview 1, M3)
 ADR-016 extends grammar v0.1 for M3. `design/M3_LANGUAGE_DESIGN.md` section 9 has the complete grammar; its parts become normative here as they are implemented. The compiler reads only v0.2. Every program that is valid in v0.1 keeps its meaning, except that the words below are no longer free.
 
-This part is implemented (M3 slices 1 to 4); names not defined here are those of section 4:
+This part is implemented (M3 slices 1 to 5); names not defined here are those of section 4:
 ```ebnf
 item            = import_decl | function_decl | record_decl | enum_decl | unit_decl | currency_decl ;
 unit_decl       = "unit", identifier, { ",", identifier }, ";" ;
@@ -139,12 +139,13 @@ argument_factor = type | integer_literal ;
 statement       = let_decl | var_decl | assignment | return_stmt | for_stmt | if_stmt
                 | block_stmt | expression_stmt ;
 var_decl        = "var", identifier, [ ":", type ], "=", expression, ";" ;
-assignment      = identifier, [ "[", expression, "]" | ".", identifier ], "=", expression, ";" ;
+assignment      = identifier, [ "[", expression, [ ",", expression ], "]" | ".", identifier ],
+                  "=", expression, ";" ;
 for_stmt        = "for", identifier, "in", expression, [ "..", expression ], block ;
 if_stmt         = "if", expression, block ;
 block_stmt      = ( if_expr | match_expr ), ? next token is not "}" "-" "[" "." "?" ? ;
 unary           = [ "-" | "not" ], postfix ;
-postfix         = primary, { "[", expression, [ "..", expression ], "]"
+postfix         = primary, { "[", expression, [ ( ".." | "," ), expression ], "]"
                            | ".", identifier, [ arguments ] | "?" } ;
 arguments       = "(", [ expression, { ",", expression } | field, { ",", field } ], ")" ;
 field           = identifier, "=", expression ;
@@ -159,7 +160,7 @@ array_literal   = "[", [ expression, { ",", expression }, [ "," ] ], "]" ;
 - `var`, `record`, `enum`, `match`, `Some`, `None`, `Ok`, `Err`, `[`, `]`, `?`, `=>`, and `_` are new tokens. None can be used as a name. `unit` and `currency` have a meaning only where an item of the module starts; elsewhere they are ordinary names.
 - After a type, `>=` is read as `>` followed by `=`.
 - An `if` without `else` is a statement. An `if` with `else` or a `match` that starts a statement needs no semicolon, but a following `-`, `[`, `.`, or `?` continues it as an expression, as in `if a { 1 } else { 2 } - 3`. A semicolon separates them.
-- The target of an assignment is a name, one element of a named array, or one field of a named record, without parentheses.
+- The target of an assignment is a name, one element of a named array or matrix, or one field of a named record, without parentheses.
 - A type name that does not exist is no longer a syntax error; see PRD 04 section 4.2.
 
 ## 5. Parser input/output contract

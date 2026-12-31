@@ -105,8 +105,13 @@ impl Walk {
                 // The other parts stay, so the variable is read as well.
                 self.set(*local, true);
                 self.expression(value);
-                if let Part::Element(index) = part {
-                    self.expression(index);
+                match part {
+                    Part::Element(index) => self.expression(index),
+                    Part::Cell(row, column) => {
+                        self.expression(column);
+                        self.expression(row);
+                    }
+                    Part::Whole | Part::Field(_) => {}
                 }
             }
             StatementKind::If(condition, then_block) => {
@@ -200,11 +205,12 @@ impl Walk {
             | ExprKind::Not(operand)
             | ExprKind::Field(operand, _)
             | ExprKind::Tag(operand)
+            | ExprKind::Fit(operand)
             | ExprKind::Try(operand, _) => self.expression(operand),
             ExprKind::Arithmetic(_, a, b) | ExprKind::Compare(_, a, b) | ExprKind::Index(a, b) => {
                 self.operands(&mut [a, b]);
             }
-            ExprKind::Slice(a, b, c) => self.operands(&mut [a, b, c]),
+            ExprKind::Slice(a, b, c) | ExprKind::Cell(a, b, c) => self.operands(&mut [a, b, c]),
             ExprKind::Logic(_, left, right) => {
                 self.either(|w| w.expression(right), |_| {});
                 self.expression(left);

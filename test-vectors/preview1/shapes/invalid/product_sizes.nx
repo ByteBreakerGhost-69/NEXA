@@ -1,0 +1,5 @@
+module preview.product_sizes;
+
+fn square(x: Matrix<F64, 3, 2>) -> Matrix<F64> {
+  multiply(x, x)
+}

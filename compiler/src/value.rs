@@ -4,10 +4,11 @@ use std::sync::Arc;
 
 use crate::array::{Array, Charge, Failure, Memory};
 use crate::hir::{RATE_FIELDS, Type};
+use crate::matrix::Matrix;
 use crate::{json, printable};
 
 /// Version of `schemas/value.schema.json` that [`Value::to_json`] follows.
-pub const VALUE_SCHEMA_VERSION: &str = "0.4";
+pub const VALUE_SCHEMA_VERSION: &str = "0.5";
 
 #[derive(Clone, Debug)]
 pub enum Value {
@@ -17,6 +18,7 @@ pub enum Value {
     F64(f64),
     String(Arc<str>),
     Array(Array),
+    Matrix(Box<Matrix>),
     Composite(Arc<Composite>),
 }
 
@@ -85,7 +87,8 @@ impl Value {
             Value::I64(_) => Type::I64,
             Value::F64(_) => Type::F64,
             Value::String(_) => Type::String,
-            Value::Array(array) => Type::Array(Arc::new(array.element_type())),
+            Value::Array(array) => Type::array(array.element_type()),
+            Value::Matrix(_) => Type::Matrix(None, None),
             Value::Composite(composite) => composite.ty.clone(),
         }
     }
@@ -101,6 +104,7 @@ impl Value {
             (Value::F64(a), Value::F64(b)) => a == b,
             (Value::String(a), Value::String(b)) => a == b,
             (Value::Array(a), Value::Array(b)) => return a.equals(b, budget),
+            (Value::Matrix(a), Value::Matrix(b)) => return a.equals(b, budget),
             (Value::Composite(a), Value::Composite(b)) => {
                 if a.case != b.case || a.values.len() != b.values.len() {
                     return Some(false);
@@ -124,6 +128,7 @@ impl Value {
                 spend(budget, array.len())?;
                 array.measure(budget)
             }
+            Value::Matrix(matrix) => spend(budget, matrix.values.len()),
             Value::Composite(composite) => {
                 spend(budget, composite.values.len())?;
                 composite.values.iter().try_for_each(|v| v.measure(budget))
@@ -157,6 +162,17 @@ impl Value {
             (Value::Array(array), _) => {
                 let element = element_type(ty);
                 json::array(out, array.iter(), |out, e| e.write_json(out, &element));
+            }
+            (Value::Matrix(matrix), _) => {
+                json::push(
+                    out,
+                    format_args!("{{\"row_count\":{},\"columns\":", matrix.rows),
+                );
+                let column = Type::array(Type::F64);
+                json::array(out, matrix.columns(), |out, c| {
+                    Value::Array(c).write_json(out, &column);
+                });
+                out.push('}');
             }
             (Value::Composite(composite), _) => {
                 let types = ty.case_values(composite.case);
@@ -220,6 +236,24 @@ impl Value {
                 }
                 out.push(']');
             }
+            (Value::Matrix(matrix), _) => {
+                out.push_str("Matrix(columns = [");
+                let column = Type::array(Type::F64);
+                for (j, values) in matrix.columns().enumerate() {
+                    if j > 0 {
+                        out.push_str(", ");
+                    }
+                    if j >= most {
+                        out.push_str("...");
+                        break;
+                    }
+                    Value::Array(values).write(out, &column, most);
+                }
+                json::push(
+                    out,
+                    format_args!("]) ({} x {})", matrix.rows, matrix.columns),
+                );
+            }
             (Value::Composite(composite), _) => {
                 let names = ty.case_names();
                 match (ty, &names) {
@@ -258,7 +292,7 @@ impl Value {
 
 fn element_type(array: &Type) -> Type {
     match array {
-        Type::Array(element) => (**element).clone(),
+        Type::Array(element, _) => (**element).clone(),
         other => unreachable!("{other} is not the type of an array"),
     }
 }

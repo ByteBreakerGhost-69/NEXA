@@ -415,6 +415,11 @@ impl Ui {
             "Date",
             "ExchangeRate",
             "convert",
+            "Matrix",
+            "column",
+            "row_count",
+            "column_count",
+            "multiply",
         ];
         let names = self.session.names().chain(WORDS.iter().copied());
         let fitting: Vec<_> = names.filter(|n| n.starts_with(&typed)).collect();

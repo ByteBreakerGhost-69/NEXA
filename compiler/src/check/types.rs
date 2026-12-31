@@ -17,7 +17,8 @@ const MAX_TYPE_SIZE: u64 = 10_000;
 const MAX_TYPE_DEPTH: usize = 64;
 
 /// Types of the language that a module cannot define again.
-const STANDARD: [&str; 8] = [
+const STANDARD: [&str; 9] = [
+    "Matrix",
     "Array",
     "Option",
     "Result",
@@ -212,7 +213,7 @@ fn a_value(ty: Type, holder: &str, span: Span) -> Result<Type> {
 }
 
 pub(super) fn array_of(element: Type, span: Span) -> Result<Type> {
-    Ok(Type::Array(Arc::new(a_value(element, "An array", span)?)))
+    Ok(Type::array(a_value(element, "An array", span)?))
 }
 
 pub(super) fn option_of(value: Type, span: Span) -> Result<Type> {
@@ -234,7 +235,11 @@ fn resolve(
         "F64" => return Ok(Type::F64),
         "String" => return Ok(Type::String),
         "Unit" => return Ok(Type::Unit),
-        "Array" => ("one type, as in Array<F64>", 1),
+        "Array" => ("one type and perhaps a length, as in Array<F64, 3>", 1),
+        "Matrix" => (
+            "F64 and perhaps rows and columns, as in Matrix<F64, 3, 2>",
+            1,
+        ),
         "Option" => ("one type, as in Option<F64>", 1),
         "Result" => ("two types, as in Result<F64, String>", 2),
         "Quantity" => ("a number type and a unit, as in Quantity<F64, Meter>", 2),
@@ -252,7 +257,13 @@ fn resolve(
         let message = format!("{} takes {example}", shorten(name));
         type_error(Code::TypeMismatch, message, span)
     };
-    if t.arguments.len() != wanted {
+    // The sizes of an array or matrix are optional.
+    let sizes = match name {
+        "Array" => t.arguments.get(1..2).unwrap_or_default(),
+        "Matrix" => t.arguments.get(1..3).unwrap_or_default(),
+        _ => &[],
+    };
+    if t.arguments.len() != wanted + sizes.len() {
         return Err(wrong(t.span));
     }
     if let Some(ty) = ty {
@@ -274,7 +285,20 @@ fn resolve(
         other => Err(wrong(other.span())),
     };
     match name {
-        "Array" => ty(0).and_then(|(ty, span)| array_of(ty, span)),
+        "Array" => {
+            let (element, span) = ty(0)?;
+            let length = sizes.first().map(size).transpose()?;
+            Ok(super::sized(&array_of(element, span)?, length))
+        }
+        "Matrix" => {
+            let (number, span) = ty(0)?;
+            if number != Type::F64 {
+                return Err(wrong(span));
+            }
+            let mut sizes = sizes.iter().map(size);
+            let rows = sizes.next().transpose()?;
+            Ok(Type::Matrix(rows, sizes.next().transpose()?))
+        }
         "Option" => ty(0).and_then(|(ty, span)| option_of(ty, span)),
         "Result" => {
             let (first, second) = (ty(0)?, ty(1)?);
@@ -303,6 +327,17 @@ fn resolve(
             Ok(Type::ExchangeRate(Arc::new((from, to))))
         }
     }
+}
+
+fn size(argument: &TypeArgument) -> Result<u64> {
+    let size = match argument {
+        TypeArgument::Number(text, _) => text.replace('_', "").parse().ok(),
+        _ => None,
+    };
+    size.ok_or_else(|| {
+        let message = "A size is a whole number, as in Array<F64, 3>".to_string();
+        type_error(Code::TypeMismatch, message, argument.span())
+    })
 }
 
 fn units(argument: &TypeArgument, labels: &Labels) -> Result<Units> {

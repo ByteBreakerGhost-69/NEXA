@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 
-use nexa::{Location, Options, execute};
+use nexa::{Code, Location, Options, Stage, execute};
 
 /// SplitMix64.
 struct Random(u64);
@@ -746,6 +746,10 @@ fn sharing_is_never_visible() {
                 assert_eq!(found.to_json(&found.ty()), json, "{source}");
                 "value"
             }
+            // The checker sees some different lengths before anything runs.
+            (_, Err(d)) if d.stage == Stage::TypeCheck && d.code == Code::ShapeMismatch => {
+                "found by the checker"
+            }
             (Err(Stop::Error(code, span)), Err(d)) => {
                 let place = match d.location {
                     Location::Span(s) => (s.start, s.end),
@@ -766,4 +770,5 @@ fn sharing_is_never_visible() {
         "too few programs finish: {outcomes:?}"
     );
     assert!(share("too long") <= 5, "{outcomes:?}");
+    assert!(share("found by the checker") <= 35, "{outcomes:?}");
 }

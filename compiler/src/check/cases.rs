@@ -263,11 +263,11 @@ impl<'a> Checker<'a> {
             match checked.first() {
                 // The type of the first arm decides, as it does for `if`.
                 None => result_type = Some(found.clone()),
-                Some(_) => same(
-                    result_type.as_ref().expect("set by the first"),
-                    found,
-                    place,
-                )?,
+                Some(_) => {
+                    let first = result_type.as_ref().expect("set by the first");
+                    same(first, found, place)?;
+                    result_type = first.join(found);
+                }
             }
             checked.push(Arm {
                 case,

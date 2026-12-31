@@ -13,7 +13,7 @@ use crate::json;
 use crate::units::Units;
 
 /// Version of `schemas/hir.schema.json` that [`Program::to_json`] follows.
-pub const SCHEMA_VERSION: &str = "0.4";
+pub const SCHEMA_VERSION: &str = "0.5";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Type {
@@ -22,8 +22,11 @@ pub enum Type {
     F64,
     String,
     Unit,
-    /// The type of the elements, which is never `Unit`.
-    Array(Arc<Type>),
+    /// The type of the elements, which is never `Unit`, and the length if the checker
+    /// knows it.
+    Array(Arc<Type>, Option<u64>),
+    /// A matrix of `F64` with its number of rows and columns, where known.
+    Matrix(Option<u64>, Option<u64>),
     Option(Arc<Type>),
     /// The type of `Ok`, then that of `Err`.
     Result(Arc<(Type, Type)>),
@@ -99,6 +102,66 @@ impl Type {
         )
     }
 
+    pub(crate) fn array(element: Type) -> Type {
+        Type::Array(Arc::new(element), None)
+    }
+
+    /// The same type without the sizes of arrays and matrices.
+    pub fn without_sizes(&self) -> Type {
+        match self {
+            Type::Array(element, _) => Type::array(element.without_sizes()),
+            Type::Matrix(..) => Type::Matrix(None, None),
+            Type::Option(value) => Type::Option(Arc::new(value.without_sizes())),
+            Type::Result(types) => {
+                let types = (types.0.without_sizes(), types.1.without_sizes());
+                Type::Result(Arc::new(types))
+            }
+            other => other.clone(),
+        }
+    }
+
+    /// Combines two types that may differ in sizes. Where they do, `size` decides.
+    /// Gives nothing if they differ in anything else.
+    fn merge(&self, other: &Type, size: &mut dyn FnMut(Size, Size) -> Size) -> Option<Type> {
+        Some(match (self, other) {
+            (Type::Array(a, n), Type::Array(b, m)) => {
+                Type::Array(Arc::new(a.merge(b, size)?), size(*n, *m))
+            }
+            (Type::Matrix(a, b), Type::Matrix(c, d)) => Type::Matrix(size(*a, *c), size(*b, *d)),
+            (Type::Option(a), Type::Option(b)) => Type::Option(Arc::new(a.merge(b, size)?)),
+            (Type::Result(a), Type::Result(b)) => {
+                let types = (a.0.merge(&b.0, size)?, a.1.merge(&b.1, size)?);
+                Type::Result(Arc::new(types))
+            }
+            (a, b) => (a == b).then(|| a.clone())?,
+        })
+    }
+
+    /// The type of a value that has one of two types: sizes that differ are forgotten.
+    pub(crate) fn join(&self, other: &Type) -> Option<Type> {
+        self.merge(other, &mut |a, b| if a == b { a } else { None })
+    }
+
+    /// Whether a value of type `self` can stand where `expected` is required. A known
+    /// size may be forgotten.
+    pub(crate) fn fits(&self, expected: &Type) -> bool {
+        self.join(expected).as_ref() == Some(expected)
+    }
+
+    /// Two sizes that are both known and differ, if the types differ only in sizes.
+    pub(crate) fn conflict(&self, other: &Type) -> Option<(u64, u64)> {
+        let mut found = None;
+        self.merge(other, &mut |a, b| {
+            if let (Some(a), Some(b)) = (a, b)
+                && a != b
+            {
+                found.get_or_insert((a, b));
+            }
+            a
+        })?;
+        found
+    }
+
     /// The type that holds the values of this one while a program runs. Units and
     /// currencies exist only for the checker.
     pub(crate) fn stored(&self) -> Type {
@@ -154,6 +217,8 @@ impl Type {
     }
 }
 
+type Size = Option<u64>;
+
 impl fmt::Display for Type {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
@@ -162,7 +227,13 @@ impl fmt::Display for Type {
             Type::F64 => f.write_str("F64"),
             Type::String => f.write_str("String"),
             Type::Unit => f.write_str("Unit"),
-            Type::Array(element) => write!(f, "Array<{element}>"),
+            Type::Array(element, None) => write!(f, "Array<{element}>"),
+            Type::Array(element, Some(length)) => write!(f, "Array<{element}, {length}>"),
+            Type::Matrix(None, None) => f.write_str("Matrix<F64>"),
+            Type::Matrix(rows, columns) => {
+                let size = |n: &Option<u64>| n.map_or("?".to_string(), |n| n.to_string());
+                write!(f, "Matrix<F64, {}, {}>", size(rows), size(columns))
+            }
             Type::Option(value) => write!(f, "Option<{value}>"),
             Type::Result(types) => write!(f, "Result<{}, {}>", types.0, types.1),
             Type::Record(definition) | Type::Enum(definition) => f.write_str(&definition.name),
@@ -257,6 +328,8 @@ pub enum StatementKind {
 pub enum Part {
     Whole,
     Element(Box<Expr>),
+    /// Row and column of a matrix.
+    Cell(Box<Expr>, Box<Expr>),
     /// Position of a field in its record.
     Field(u32),
 }
@@ -301,6 +374,10 @@ pub enum ExprKind {
     Field(Box<Expr>, u32),
     /// Gives a value another type that is stored in the same way, such as a unit.
     Tag(Box<Expr>),
+    /// Checks that an array or matrix has the sizes of this expression's type.
+    Fit(Box<Expr>),
+    /// The matrix, the row, and the column.
+    Cell(Box<Expr>, Box<Expr>, Box<Expr>),
     /// Takes the value of `Some` or `Ok`. For the other case, returns from the
     /// function, whose return type is given.
     Try(Box<Expr>, Type),
@@ -346,10 +423,15 @@ pub enum Builtin {
     /// Checks the values of an exchange rate that has been built.
     ExchangeRate,
     Convert,
+    Matrix,
+    Column,
+    RowCount,
+    ColumnCount,
+    Multiply,
 }
 
 impl Builtin {
-    pub const ALL: [Builtin; 13] = [
+    pub const ALL: [Builtin; 18] = [
         Builtin::Length,
         Builtin::Push,
         Builtin::Repeat,
@@ -363,6 +445,11 @@ impl Builtin {
         Builtin::Date,
         Builtin::ExchangeRate,
         Builtin::Convert,
+        Builtin::Matrix,
+        Builtin::Column,
+        Builtin::RowCount,
+        Builtin::ColumnCount,
+        Builtin::Multiply,
     ];
 
     pub fn name(self) -> &'static str {
@@ -380,6 +467,11 @@ impl Builtin {
             Builtin::Date => "Date",
             Builtin::ExchangeRate => "ExchangeRate",
             Builtin::Convert => "convert",
+            Builtin::Matrix => "Matrix",
+            Builtin::Column => "column",
+            Builtin::RowCount => "row_count",
+            Builtin::ColumnCount => "column_count",
+            Builtin::Multiply => "multiply",
         }
     }
 }
@@ -524,12 +616,19 @@ fn statement(out: &mut String, s: &Statement) {
             json::push(out, format_args!(",\"local\":{},\"index\":", local.0));
             match part {
                 Part::Element(index) => expression(out, index),
-                Part::Whole | Part::Field(_) => out.push_str("null"),
+                Part::Cell(..) | Part::Whole | Part::Field(_) => out.push_str("null"),
+            }
+            out.push_str(",\"cell\":");
+            match part {
+                Part::Cell(row, column) => {
+                    json::array(out, [row, column], |out, e| expression(out, e));
+                }
+                _ => out.push_str("null"),
             }
             out.push_str(",\"field\":");
             match part {
                 Part::Field(field) => json::push(out, format_args!("{field}")),
-                Part::Whole | Part::Element(_) => out.push_str("null"),
+                _ => out.push_str("null"),
             }
             out.push_str(",\"value\":");
             expression(out, value);
@@ -692,6 +791,10 @@ fn expression(out: &mut String, e: &Expr) {
         }
         ExprKind::Try(operand, _) => operation(out, "Try", e, &[operand]),
         ExprKind::Tag(operand) => operation(out, "Tag", e, &[operand]),
+        ExprKind::Fit(operand) => operation(out, "Fit", e, &[operand]),
+        ExprKind::Cell(matrix, row, column) => {
+            operation(out, "Cell", e, &[matrix, row, column]);
+        }
         ExprKind::Match(value, arms) => {
             open_expression(out, "Match", e);
             out.push_str(",\"value\":");

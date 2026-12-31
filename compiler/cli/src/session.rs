@@ -397,7 +397,7 @@ impl Session {
                 Some((body, of)) => (&**body, of),
                 None => ("", &Type::Unit),
             };
-            text += &format!("fn main() -> {of} {{\n");
+            text += &format!("fn main() -> {} {{\n", of.without_sizes());
             for v in &self.variables {
                 text += &format!("{}\n", v.text);
             }
@@ -479,6 +479,8 @@ fn module(
     for f in functions {
         source.piece(&named(f, "fn"), &f.text);
     }
+    // A size may be known only in part, which no written type can say.
+    let result = result.without_sizes();
     source.text += &format!("fn {ENTRY}() -> {result} {{\n");
     for v in variables {
         source.piece(&named(v, "let"), &v.text);
@@ -510,6 +512,15 @@ impl Changes {
                         array
                     }
                     ExprKind::Member { object, .. } => object,
+                    ExprKind::Cell {
+                        matrix,
+                        row,
+                        column,
+                    } => {
+                        self.expression(row);
+                        self.expression(column);
+                        matrix
+                    }
                     _ => target,
                 };
                 if let ExprKind::Name(name) = &target.kind {
@@ -567,6 +578,15 @@ impl Changes {
             ExprKind::Binary(_, a, b) | ExprKind::Index(a, b) => {
                 self.expression(a);
                 self.expression(b);
+            }
+            ExprKind::Cell {
+                matrix,
+                row,
+                column,
+            } => {
+                self.expression(matrix);
+                self.expression(row);
+                self.expression(column);
             }
             ExprKind::Slice { array, start, end } => {
                 self.expression(array);
@@ -691,14 +711,14 @@ mod tests {
         assert!(ask(s, "").is_empty() && ask(s, "// only a note").is_empty());
         assert!(ask(s, "1 + 1;").is_empty());
         assert!(ask(s, "for i in 0..3 { }").is_empty());
-        assert_eq!(ask(s, "[1, 2] * 2"), ["[2, 4] Array<I64>"]);
+        assert_eq!(ask(s, "[1, 2] * 2"), ["[2, 4] Array<I64, 2>"]);
         assert_eq!(
             ask(s, "[[\"a\"], []]"),
-            ["[[\"a\"], []] Array<Array<String>>"]
+            ["[[\"a\"], []] Array<Array<String>, 2>"]
         );
         assert_eq!(
             ask(s, "repeat(0, 21)"),
-            ["[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ..., 0] (21 elements) Array<I64>"]
+            ["[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ..., 0] (21 elements) Array<I64, 21>"]
         );
     }
 
@@ -712,7 +732,7 @@ mod tests {
         );
         assert_eq!(ask(s, "p.n = p.n + 1"), ["p = P(x = 2.0, n = 2)"]);
         assert_eq!(ask(s, "enum E { A, B(I64) }"), ["defined E"]);
-        assert_eq!(ask(s, "[E.B(p.n), E.A]"), ["[E.B(2), E.A] Array<E>"]);
+        assert_eq!(ask(s, "[E.B(p.n), E.A]"), ["[E.B(2), E.A] Array<E, 2>"]);
         assert_eq!(ask(s, "Some(p)"), ["Some(P(x = 2.0, n = 2)) Option<P>"]);
         let get = "fn get(e: E) -> I64 {\n  match e {\n    A => 0,\n    B(x) => x,\n  }\n}";
         assert_eq!(ask(s, get), ["defined get(E) -> I64"]);
@@ -722,6 +742,20 @@ mod tests {
         let program = s.program().unwrap();
         let value = execute(program.as_bytes(), &Options::default());
         assert_eq!(value, Ok(Value::I64(7)), "{program}");
+    }
+
+    #[test]
+    fn sizes_that_are_known_in_part_can_be_shown() {
+        let s = &mut Session::default();
+        ask(
+            s,
+            "fn any(n: I64) -> Matrix<F64> { Matrix(columns = repeat([1.0], n)) }",
+        );
+        ask(s, "let a = Matrix(columns = [[1.0, 2.0]])");
+        let product = "Matrix(columns = [[1.0, 2.0], [1.0, 2.0]]) (2 x 2)";
+        let expected = format!("{product} Matrix<F64, 2, ?>");
+        assert_eq!(ask(s, "multiply(a, any(2))"), [expected]);
+        assert!(s.program().unwrap().contains("fn main() -> Matrix<F64> {"));
     }
 
     #[test]
@@ -738,7 +772,7 @@ mod tests {
         );
         assert_eq!(
             ask(s, "[USD(1.0), USD(2.5)]"),
-            ["[1.0 USD, 2.5 USD] Array<Currency<USD>>"]
+            ["[1.0 USD, 2.5 USD] Array<Currency<USD>, 2>"]
         );
         assert_eq!(ask(s, "Date(2026, 12, 24)"), ["2026-12-24 Date"]);
         assert_eq!(ask(s, "let unit = 2"), ["unit = 2"]);

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nexa.invalid/schemas/ast-0.4.schema.json",
+  "$id": "https://nexa.invalid/schemas/ast-0.5.schema.json",
   "title": "NEXA Syntax Tree, grammar v0.2",
   "type": "object",
   "additionalProperties": false,
@@ -1027,6 +1027,39 @@
                 "$ref": "#/$defs/arm"
               },
               "minItems": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "matrix",
+            "row",
+            "column"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Cell"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "matrix": {
+              "$ref": "#/$defs/expression"
+            },
+            "row": {
+              "$ref": "#/$defs/expression"
+            },
+            "column": {
+              "$ref": "#/$defs/expression"
             }
           }
         }

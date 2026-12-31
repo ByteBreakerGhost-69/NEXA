@@ -1,5 +1,9 @@
 module preview.lengths;
 
+fn total(x: Array<F64>, y: Array<F64>) -> Array<F64> {
+  x + y
+}
+
 fn main() -> Array<F64> {
-  [1.0, 2.0, 3.0, 4.0] + [1.0, 2.0]
+  total([1.0, 2.0, 3.0, 4.0], [1.0, 2.0])
 }

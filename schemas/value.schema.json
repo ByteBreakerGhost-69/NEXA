@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nexa.invalid/schemas/value-0.4.schema.json",
+  "$id": "https://nexa.invalid/schemas/value-0.5.schema.json",
   "title": "NEXA run-time value",
   "oneOf": [
     {
@@ -111,7 +111,7 @@
         "type": {
           "description": "The name of a record or enum, or an Option, Result, or ExchangeRate.",
           "type": "string",
-          "pattern": "^(?!(Unit|Bool|I64|F64|String|Probability|Date)$|(Array|Quantity|Currency)<).+$"
+          "pattern": "^(?!(Unit|Bool|I64|F64|String|Probability|Date)$|(Array|Matrix|Quantity|Currency)<).+$"
         },
         "value": {
           "$ref": "#/$defs/composite"
@@ -153,6 +153,23 @@
           "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
         }
       }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "value"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "pattern": "^Matrix<.+>$"
+        },
+        "value": {
+          "$ref": "#/$defs/matrix"
+        }
+      }
     }
   ],
   "$defs": {
@@ -175,6 +192,9 @@
           "$ref": "#/$defs/elements"
         },
         {
+          "$ref": "#/$defs/matrix"
+        },
+        {
           "$ref": "#/$defs/composite"
         }
       ]
@@ -184,6 +204,30 @@
       "type": "object",
       "additionalProperties": {
         "$ref": "#/$defs/part"
+      }
+    },
+    "matrix": {
+      "description": "The columns in order, each with row_count values.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "row_count",
+        "columns"
+      ],
+      "properties": {
+        "row_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       }
     }
   }

@@ -300,11 +300,12 @@ fn run_time_errors_name_the_place() {
     fails(
         Code::ShapeMismatch,
         Stage::Run,
-        &[
-            ("sum([1, 2] + [1])", "[1, 2] + [1]"),
-            ("sum([1, 2, 3, 4] * [1, 2])", "[1, 2, 3, 4] * [1, 2]"),
-            ("sum([1] - [])", "[1] - []"),
-        ],
+        &[("sum([1, 2] + grow([1, 2]))", "[1, 2] + grow([1, 2])")],
+    );
+    fails(
+        Code::ShapeMismatch,
+        Stage::TypeCheck,
+        &[("sum([1, 2] + [1])", "+ |[1]"), ("sum([1] - [])", "[]")],
     );
     fails(
         Code::ArithmeticOverflow,
@@ -351,7 +352,7 @@ fn run_time_errors_name_the_place() {
         "Index 7 is outside an array of length 2"
     );
     assert_eq!(
-        message("sum([1, 2] + [1])"),
+        message("sum(grow([1]) + [1])"),
         "The arrays have different lengths, 2 and 1"
     );
 }
@@ -366,7 +367,7 @@ fn wrong_types_are_rejected() {
             ("[1, true][0]", "true"),
             ("let a: Array<F64> = [1]; 0", "[|1"),
             ("let a: Array<F64> = 1.0; 0", "= |1.0"),
-            ("let a: Array<I64, I64> = []; 0", "Array<I64, I64>"),
+            ("let a: Array<I64, I64> = []; 0", ", |I64"),
             ("let a: Array = []; 0", "Array"),
             ("let a: Array<Unit> = []; 0", "Unit"),
             ("let a: Array<3> = []; 0", "3"),

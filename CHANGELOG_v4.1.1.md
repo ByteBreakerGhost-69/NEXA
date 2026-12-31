@@ -106,5 +106,10 @@ See the due dates in `ADR/README.md`.
 - Seven Preview 1 vectors. The three oldest Preview 1 vectors now declare the names they use and are executed; `currency_implicit.nx` has the return type it lacked. `MVP-SYN-INVALID-004` uses the name `Distance`, because `Quantity` is now a type.
 - Schemas `ast`, `hir`, and `value` are version 0.4.
 
+## Added in M3 slice 5
+- Sizes in types and matrices (TYPE-005): PRD 03 section 3.7 and PRD 04 section 4.2. `P1-ARRAY-INVALID-002` now has lengths that are known only at run time; the checker finds the others.
+- Five Preview 1 vectors. Schemas `ast`, `hir`, and `value` are version 0.5.
+- The Git commit of slice 4, `f92b3df`, lacks a description because of a mistake in a script.
+
 ## Known issues not addressed
 `schemas/ir-envelope.schema.json` still lists HIR as a level, but cannot hold literal values or symbols. HIR uses its own schema; the envelope is to be revised for MIR in M6. M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `NUM-006` is scheduled at M12.

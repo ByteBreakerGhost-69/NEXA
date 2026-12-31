@@ -14,9 +14,11 @@ use crate::last_use;
 
 mod cases;
 mod domain;
+mod shapes;
 mod types;
 
 use domain::Dimension;
+use shapes::{Shape, sized};
 use types::{Types, array_of};
 
 type Result<T> = std::result::Result<T, Box<Diagnostic>>;
@@ -95,7 +97,7 @@ fn type_mismatch(expected: &Type, found: &Type, span: Span) -> Box<Diagnostic> {
 /// The dimensions of two types that differ in nothing else.
 fn different_dimensions(expected: &Type, found: &Type) -> Option<(Dimension, Dimension)> {
     match (expected, found) {
-        (Type::Array(a), Type::Array(b)) | (Type::Option(a), Type::Option(b)) => {
+        (Type::Array(a, _), Type::Array(b, _)) | (Type::Option(a), Type::Option(b)) => {
             different_dimensions(a, b)
         }
         (Type::Quantity(a), Type::Quantity(b)) if a.0 == b.0 && a.1 != b.1 => {
@@ -123,7 +125,7 @@ fn difference(expected: &Type, found: &Type) -> Option<String> {
         (Type::Option(value), found) if **value == *found => {
             Some("write Some(...) for a value that is present".into())
         }
-        (Type::Array(a), Type::Array(b)) => match (&**a, &**b) {
+        (Type::Array(a, _), Type::Array(b, _)) => match (&**a, &**b) {
             (a, Type::Option(b)) if *a == **b => {
                 Some("elements may be missing, so use 'present' or 'fill_missing' first".into())
             }
@@ -146,8 +148,46 @@ fn require(expected: &Type, found: &Type, span: Span) -> Result<()> {
     same(expected, found, span)
 }
 
+/// A type in which two sizes are known and differ (TYPE-005).
+fn wrong_size(expected: &Type, found: &Type, span: Span) -> Option<Box<Diagnostic>> {
+    let (a, b) = expected.conflict(found)?;
+    let message = format!("Expected {expected}, found {found}: the sizes {a} and {b} differ");
+    Some(type_error(Code::ShapeMismatch, message, span))
+}
+
+/// Lets a value stand where a type is required. Sizes that the checker cannot compare
+/// are compared when the program runs.
+fn coerce(expected: &Type, e: Box<Expr>) -> Result<Box<Expr>> {
+    let span = e.node.span;
+    if e.ty.fits(expected) {
+        return Ok(e);
+    }
+    if e.ty.without_sizes() != expected.without_sizes() {
+        require(expected, &e.ty, span)?;
+    }
+    if let Some(d) = wrong_size(expected, &e.ty, span) {
+        return Err(d);
+    }
+    // Only the outermost sizes can be checked without looking at every element.
+    let inner = match (expected, &e.ty) {
+        (Type::Array(a, _), Type::Array(b, _)) => b.fits(a),
+        (Type::Matrix(..), Type::Matrix(..)) => true,
+        _ => false,
+    };
+    if !inner {
+        let mut d = mismatch(&expected.to_string(), &e.ty, span);
+        d.message += "; the size of an inner array is known only when the program runs";
+        return Err(d);
+    }
+    Ok(Box::new(Expr {
+        node: e.node,
+        ty: expected.clone(),
+        kind: ExprKind::Fit(e),
+    }))
+}
+
 fn same(expected: &Type, found: &Type, span: Span) -> Result<()> {
-    if expected != found {
+    if expected.without_sizes() != found.without_sizes() {
         return Err(type_mismatch(expected, found, span));
     }
     Ok(())
@@ -189,9 +229,14 @@ fn function<'a>(
         checker.declare(&p.name, ty.clone(), false)?;
     }
     // Parameters and the body's own names share one scope.
-    let body = checker.block_contents(&f.body, Some(&own.return_type))?;
-    let (found, span) = result(&body);
-    require(&own.return_type, found, span)?;
+    let mut body = checker.block_contents(&f.body, Some(&own.return_type))?;
+    match body.tail.take() {
+        Some(tail) => body.tail = Some(coerce(&own.return_type, tail)?),
+        None => {
+            let (found, span) = result(&body);
+            require(&own.return_type, found, span)?;
+        }
+    }
     let mut function = Function {
         node: f.node,
         name: f.name.text.to_string(),
@@ -291,12 +336,18 @@ impl<'a> Checker<'a> {
             } => {
                 let annotation = annotation.as_ref().map(|t| self.types.resolve(t));
                 let annotation = annotation.transpose()?;
-                let value = self.expression(value, annotation.as_ref())?;
-                if let Some(annotation) = &annotation {
-                    require(annotation, &value.ty, value.node.span)?;
-                }
+                let mut value = self.expression(value, annotation.as_ref())?;
+                // A `var` may later hold an array of another length.
+                let ty = match annotation {
+                    Some(annotation) => {
+                        value = coerce(&annotation, value)?;
+                        annotation
+                    }
+                    None if *mutable => value.ty.without_sizes(),
+                    None => value.ty.clone(),
+                };
                 // Declared last, so the value cannot refer to the new name.
-                let local = self.declare(name, value.ty.clone(), *mutable)?;
+                let local = self.declare(name, ty, *mutable)?;
                 Ok(StatementKind::Let(local, value))
             }
             ast::StatementKind::Assign { target, value } => self.assignment(target, value),
@@ -319,7 +370,7 @@ impl<'a> Checker<'a> {
                 body,
             } => {
                 let array = self.expression(array, None)?;
-                let Type::Array(element) = &array.ty else {
+                let Type::Array(element, _) = &array.ty else {
                     let expected = "an array or a range";
                     return Err(mismatch(expected, &array.ty, array.node.span));
                 };
@@ -357,7 +408,9 @@ impl<'a> Checker<'a> {
 
     fn assignment(&mut self, target: &'a ast::Expr, value: &'a ast::Expr) -> Result<StatementKind> {
         let whole = match &target.kind {
-            ast::ExprKind::Index(whole, _) | ast::ExprKind::Member { object: whole, .. } => whole,
+            ast::ExprKind::Index(whole, _)
+            | ast::ExprKind::Cell { matrix: whole, .. }
+            | ast::ExprKind::Member { object: whole, .. } => whole,
             _ => target,
         };
         let ast::ExprKind::Name(name) = &whole.kind else {
@@ -375,11 +428,19 @@ impl<'a> Checker<'a> {
         let mut wanted = local.ty.clone();
         let part = match &target.kind {
             ast::ExprKind::Index(_, index) => {
-                let Type::Array(element) = &wanted else {
+                let Type::Array(element, _) = &wanted else {
                     return Err(mismatch("an array", &wanted, name.span));
                 };
                 wanted = (**element).clone();
                 Part::Element(self.operand(index, &Type::I64)?)
+            }
+            ast::ExprKind::Cell { row, column, .. } => {
+                if !matches!(wanted, Type::Matrix(..)) {
+                    return Err(mismatch("a matrix", &wanted, name.span));
+                }
+                wanted = Type::F64;
+                let row = self.operand(row, &Type::I64)?;
+                Part::Cell(row, self.operand(column, &Type::I64)?)
             }
             ast::ExprKind::Member { name: field, .. } => {
                 if matches!(wanted, Type::ExchangeRate(_)) {
@@ -394,7 +455,7 @@ impl<'a> Checker<'a> {
             _ => Part::Whole,
         };
         let value = self.expression(value, Some(&wanted))?;
-        require(&wanted, &value.ty, value.node.span)?;
+        let value = coerce(&wanted, value)?;
         self.assignments += 1;
         Ok(StatementKind::Assign {
             local: id,
@@ -409,14 +470,15 @@ impl<'a> Checker<'a> {
         value: Option<&'a ast::Expr>,
     ) -> Result<StatementKind> {
         let value = match value {
-            Some(value) => Some(self.expression(value, Some(self.return_type))?),
-            None => None,
+            Some(value) => {
+                let value = self.expression(value, Some(self.return_type))?;
+                Some(coerce(self.return_type, value)?)
+            }
+            None => {
+                require(self.return_type, &Type::Unit, span)?;
+                None
+            }
         };
-        let (found, span) = match &value {
-            Some(value) => (&value.ty, value.node.span),
-            None => (&Type::Unit, span),
-        };
-        require(self.return_type, found, span)?;
         Ok(StatementKind::Return(value))
     }
 
@@ -493,6 +555,7 @@ impl<'a> Checker<'a> {
             ast::ExprKind::Call(name, arguments) => self.call(e, name, arguments, wanted),
             ast::ExprKind::Build(name, fields) => match &*name.text {
                 "ExchangeRate" => self.exchange_rate(e, fields),
+                "Matrix" => self.matrix(fields),
                 _ => self.build(span, name, fields),
             },
             ast::ExprKind::Member {
@@ -511,6 +574,11 @@ impl<'a> Checker<'a> {
             ast::ExprKind::Array { elements, .. } => self.array(span, elements, wanted),
             ast::ExprKind::Index(array, index) => self.index(array, index),
             ast::ExprKind::Slice { array, start, end } => self.slice(array, start, end),
+            ast::ExprKind::Cell {
+                matrix,
+                row,
+                column,
+            } => self.cell(matrix, row, column),
         }
     }
 
@@ -554,9 +622,10 @@ impl<'a> Checker<'a> {
         wanted: Option<&Type>,
     ) -> Result<(Type, ExprKind)> {
         let mut element = match wanted {
-            Some(Type::Array(element)) => Some((**element).clone()),
+            Some(Type::Array(element, _)) => Some((**element).clone()),
             _ => None,
         };
+        let required = element.is_some();
         // Without a required type, the first element that has a type of its own decides.
         let mut decisive = None;
         if element.is_none()
@@ -569,15 +638,19 @@ impl<'a> Checker<'a> {
         }
         let mut checked = Vec::with_capacity(elements.len());
         for (i, e) in elements.iter().enumerate() {
-            let e = match decisive.take() {
+            let mut e = match decisive.take() {
                 Some((at, e)) if at == i => e,
                 other => {
                     decisive = other;
                     self.expression(e, element.as_ref())?
                 }
             };
-            if let Some(element) = &element {
-                require(element, &e.ty, e.node.span)?;
+            if let Some(element) = &mut element {
+                match element.join(&e.ty) {
+                    // Inner arrays of different lengths make an array without one.
+                    Some(joined) if !required => *element = joined,
+                    _ => e = coerce(element, e)?,
+                }
             }
             checked.push(*e);
         }
@@ -587,7 +660,11 @@ impl<'a> Checker<'a> {
             let message = message.to_string();
             return Err(type_error(Code::UndeterminedType, message, span));
         };
-        Ok((Type::Array(Arc::new(element)), ExprKind::Array(checked)))
+        let length = Some(checked.len() as u64);
+        Ok((
+            Type::Array(Arc::new(element), length),
+            ExprKind::Array(checked),
+        ))
     }
 
     /// Checks an operand that must be an array and returns its element type.
@@ -597,7 +674,7 @@ impl<'a> Checker<'a> {
         wanted: Option<&Type>,
     ) -> Result<(Box<Expr>, Type)> {
         let checked = self.expression(e, wanted)?;
-        let Type::Array(element) = &checked.ty else {
+        let Type::Array(element, _) = &checked.ty else {
             return Err(mismatch("an array", &checked.ty, e.node.span));
         };
         let element = (**element).clone();
@@ -634,7 +711,14 @@ impl<'a> Checker<'a> {
         let start = self.operand(start, &Type::I64)?;
         let end = self.operand(end, &Type::I64)?;
         self.fetch_late(&mut array, before);
-        Ok((array.ty.clone(), ExprKind::Slice(array, start, end)))
+        let length = match (&start.kind, &end.kind) {
+            (ExprKind::I64(start), ExprKind::I64(end)) => {
+                end.checked_sub(*start).and_then(|n| u64::try_from(n).ok())
+            }
+            _ => None,
+        };
+        let ty = sized(&array.ty, length);
+        Ok((ty, ExprKind::Slice(array, start, end)))
     }
 
     fn call(
@@ -680,8 +764,7 @@ impl<'a> Checker<'a> {
         let (mut checked, mut before) = (Vec::new(), Vec::new());
         for (argument, wanted) in arguments {
             let argument = self.expression(argument, Some(wanted))?;
-            require(wanted, &argument.ty, argument.node.span)?;
-            checked.push(*argument);
+            checked.push(*coerce(wanted, argument)?);
             before.push(self.assignments);
         }
         for (argument, before) in checked.iter_mut().zip(before) {
@@ -702,14 +785,22 @@ impl<'a> Checker<'a> {
             | Builtin::Sum
             | Builtin::ToF64
             | Builtin::Present
+            | Builtin::RowCount
+            | Builtin::ColumnCount
             | Builtin::CountMissing => 1,
             Builtin::Push
             | Builtin::Repeat
             | Builtin::FillMissing
             | Builtin::ValueOr
-            | Builtin::Convert => 2,
+            | Builtin::Convert
+            | Builtin::Column
+            | Builtin::Multiply => 2,
             Builtin::Probability => 1,
             Builtin::Date => 3,
+            Builtin::Matrix => {
+                let message = "A matrix is built with a name, as in Matrix(columns = [x, y])";
+                return Err(type_error(Code::TypeMismatch, message.to_string(), span));
+            }
             Builtin::ExchangeRate => {
                 let message = "An exchange rate is built with names, as in \
                                ExchangeRate(from = USD(1.0), to = ...)";
@@ -735,16 +826,22 @@ impl<'a> Checker<'a> {
             Builtin::Probability => return self.probability(span, arguments),
             Builtin::Date => return self.date(span, arguments),
             Builtin::Convert => return self.convert(arguments),
-            Builtin::ExchangeRate => unreachable!("handled above"),
+            Builtin::RowCount | Builtin::ColumnCount | Builtin::Column | Builtin::Multiply => {
+                return self.matrix_function(builtin, arguments);
+            }
+            Builtin::ExchangeRate | Builtin::Matrix => unreachable!("handled above"),
             Builtin::Present => {
                 let (array, value) = self.gaps_operand(&arguments[0])?;
-                (Type::Array(Arc::new(value)), array)
+                (Type::array(value), array)
             }
             Builtin::CountMissing => (Type::I64, self.gaps_operand(&arguments[0])?.0),
             Builtin::FillMissing | Builtin::ValueOr => {
                 let (mut first, value, ty) = if builtin == Builtin::FillMissing {
                     let (array, value) = self.gaps_operand(&arguments[0])?;
-                    let ty = Type::Array(Arc::new(value.clone()));
+                    let ty = match &array.ty {
+                        Type::Array(_, length) => Type::Array(Arc::new(value.clone()), *length),
+                        _ => unreachable!("checked to be an array"),
+                    };
                     (array, value, ty)
                 } else {
                     let wanted = wanted.map(|t| Type::Option(Arc::new(t.clone())));
@@ -757,8 +854,7 @@ impl<'a> Checker<'a> {
                 };
                 let before = self.assignments;
                 let other = self.expression(&arguments[1], Some(&value))?;
-                require(&value, &other.ty, other.node.span)?;
-                let mut other = *other;
+                let mut other = *coerce(&value, other)?;
                 self.fetch_late(&mut first, before);
                 self.fetch_late(&mut other, self.assignments);
                 return Ok((ty, ExprKind::Builtin(builtin, vec![*first, other])));
@@ -767,16 +863,18 @@ impl<'a> Checker<'a> {
                 let (mut array, element) = self.array_operand(&arguments[0], wanted)?;
                 let before = self.assignments;
                 let added = self.expression(&arguments[1], Some(&element))?;
-                require(&element, &added.ty, added.node.span)?;
-                let mut added = *added;
+                // The new element decides nothing about the sizes of inner arrays.
+                let joined = element.join(&added.ty);
+                let element = joined.unwrap_or(element);
+                let mut added = *coerce(&element, added)?;
                 self.fetch_late(&mut array, before);
                 self.fetch_late(&mut added, self.assignments);
-                let ty = array.ty.clone();
+                let ty = Type::array(element);
                 return Ok((ty, ExprKind::Builtin(builtin, vec![*array, added])));
             }
             Builtin::Repeat => {
                 let element = match wanted {
-                    Some(Type::Array(element)) => Some(&**element),
+                    Some(Type::Array(element, _)) => Some(&**element),
                     _ => None,
                 };
                 let mut value = self.expression(&arguments[0], element)?;
@@ -784,6 +882,11 @@ impl<'a> Checker<'a> {
                 let ty = array_of(value.ty.clone(), value.node.span)?;
                 let times = self.operand(&arguments[1], &Type::I64)?;
                 self.fetch_late(&mut value, before);
+                let length = match &times.kind {
+                    ExprKind::I64(times) => u64::try_from(*times).ok(),
+                    _ => None,
+                };
+                let ty = sized(&ty, length);
                 return Ok((ty, ExprKind::Builtin(builtin, vec![*value, *times])));
             }
         };
@@ -823,7 +926,11 @@ impl<'a> Checker<'a> {
                 Dimension::none()
             },
             optional,
-            array,
+            shape: if array {
+                Shape::Array(None)
+            } else {
+                Shape::One
+            },
         };
         let wanted = (!array || is_undetermined(right)).then(|| wanted.ty());
         let mut right = self.expression(right, wanted.as_ref())?;
@@ -831,7 +938,8 @@ impl<'a> Checker<'a> {
         let at = right.node.span;
         if b.number != a.number {
             let number = &a.number;
-            let expected = match a.array || b.array {
+            let is_array = |s: &Shape| matches!(s, Shape::Array(_));
+            let expected = match is_array(&a.shape) || is_array(&b.shape) {
                 true => format!("{number} or Array<{number}>"),
                 false => number.to_string(),
             };
@@ -841,8 +949,9 @@ impl<'a> Checker<'a> {
             dimension: domain::combine(operator, &a.dimension, &b.dimension, at)?,
             number: a.number,
             optional: a.optional || b.optional,
-            array: a.array || b.array,
+            shape: a.shape.combine(operator, &b.shape, at)?,
         };
+        result.check_matrix(&left, &right)?;
         self.fetch_late(&mut left, before);
         self.fetch_late(&mut right, self.assignments);
         Ok((result.ty(), ExprKind::Arithmetic(operator, left, right)))
@@ -931,6 +1040,7 @@ impl<'a> Checker<'a> {
         let else_block = self.block(else_block, Some(&ty))?;
         let (found, span) = result(&else_block);
         same(&ty, found, span)?;
+        let ty = ty.join(found).expect("the types differ at most in sizes");
         Ok((ty, ExprKind::If(condition, then_block, else_block)))
     }
 }
@@ -961,7 +1071,7 @@ struct Numeric {
     dimension: Dimension,
     /// Values may be missing.
     optional: bool,
-    array: bool,
+    shape: Shape,
 }
 
 impl Numeric {
@@ -970,17 +1080,19 @@ impl Numeric {
         if self.optional {
             ty = Type::Option(Arc::new(ty));
         }
-        if self.array {
-            ty = Type::Array(Arc::new(ty));
+        match self.shape {
+            Shape::One => ty,
+            Shape::Array(length) => Type::Array(Arc::new(ty), length),
+            Shape::Matrix(rows, columns) => Type::Matrix(rows, columns),
         }
-        ty
     }
 }
 
 fn numeric(operand: &Expr) -> Result<Numeric> {
-    let (array, element) = match &operand.ty {
-        Type::Array(element) => (true, &**element),
-        ty => (false, ty),
+    let (shape, element) = match &operand.ty {
+        Type::Array(element, length) => (Shape::Array(*length), &**element),
+        Type::Matrix(rows, columns) => (Shape::Matrix(*rows, *columns), &Type::F64),
+        ty => (Shape::One, ty),
     };
     let (optional, value) = match element {
         Type::Option(value) => (true, &**value),
@@ -1003,7 +1115,7 @@ fn numeric(operand: &Expr) -> Result<Numeric> {
         number,
         dimension,
         optional,
-        array,
+        shape,
     })
 }
 

@@ -105,6 +105,21 @@ The first three count each element toward `max_loop_iterations`. An array of `Op
 - `Date(year, month, day)` is `NEXA-RANGE-0001` for a day that does not exist. Years go from 1 to 9999 in the Gregorian calendar, which is applied to all of them. Dates can be compared, and earlier is less.
 - The checker reports the same errors for literal arguments.
 
+### 3.7 Matrices (Preview 1; ADR-008 and ADR-016)
+- `Matrix(columns = a)` copies the arrays in `a`, one for each column. They must have one length; without any column, the matrix has no rows.
+- `m[i, j]` is the value in row `i` and column `j`, both counted from 0, and `m[i, j] = x;` replaces it. Outside the matrix, the result is `NEXA-INDEX-0001`.
+- `+` and `-` between two matrices, and `+`, `-`, `*`, and `/` between a matrix and a number, work on each value. Different sizes are `NEXA-SHAPE-0001`.
+
+| Function | Result |
+|---|---|
+| `row_count(m)`, `column_count(m)` | The sizes |
+| `column(m, j)` | Column `j` as an array |
+| `multiply(a, b)` | The matrix product. Each value adds its products in the order of the inner index, starting at 0 |
+
+A matrix counts toward `max_data_bytes` as the array of its values. Work counts toward `max_loop_iterations`: each value of an operation, each value and column that `Matrix` copies, and each product that `multiply` adds.
+
+A place whose type states a size, such as a parameter of type `Array<F64, 3>`, checks a value whose size the checker did not know. A different size is `NEXA-SHAPE-0001` at the value.
+
 ## 4. Effects and optimizer boundary
 MVP programs are treated as pure except for interpreter-level output in the CLI harness. Observable effects (`IO`, `State`, `Random`, `Device`, `Async`, `Unsafe`, `Foreign`) are introduced only in their assigned later milestone. An optimizer may not reorder observable effects. A pure MVP function has an empty effect set by definition.
 

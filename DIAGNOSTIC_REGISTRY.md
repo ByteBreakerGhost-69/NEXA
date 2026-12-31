@@ -26,7 +26,7 @@ This registry defines the stable baseline diagnostic codes used by the MVP golde
 | Undetermined type | `NEXA-TYPE-0006` | Nothing states the type of an expression such as `[]`. | Preview 1 | Expression span. |
 | Match coverage | `NEXA-TYPE-0007` | A `match` leaves a case out, or has an arm that never runs. | Preview 1 | The `match`, or the pattern that never runs. |
 | Index out of range | `NEXA-INDEX-0001` | An index or slice lies outside the array. | Preview 1 | Index expression, or the whole slice. |
-| Shape mismatch | `NEXA-SHAPE-0001` | Array lengths or matrix sizes do not fit. | Preview 1 | Operation span. |
+| Shape mismatch | `NEXA-SHAPE-0001` | Array lengths or matrix sizes do not fit. | Preview 1 | From the checker, the second operand or the value that does not fit; at run time, the operation or that value. |
 | Value out of range | `NEXA-RANGE-0001` | A value is outside the range that a function or type accepts. | Preview 1 | Call span. |
 
 ## Preview-specific codes already used by the corpus

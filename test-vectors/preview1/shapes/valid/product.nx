@@ -1,0 +1,7 @@
+module preview.product;
+
+fn main() -> F64 {
+  let x: Matrix<F64, 2, 2> = Matrix(columns = [[1.0, 2.0], [3.0, 4.0]]);
+  let y: Matrix<F64, 2, 1> = Matrix(columns = [[5.0, 6.0]]);
+  multiply(x, y)[1, 0]
+}

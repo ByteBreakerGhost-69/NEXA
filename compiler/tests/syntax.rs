@@ -45,6 +45,11 @@ fn group(e: &Expr) -> String {
             format!("({} from {} to {})", group(array), group(start), group(end))
         }
         ExprKind::Try(x) => format!("({} ?)", group(x)),
+        ExprKind::Cell {
+            matrix,
+            row,
+            column,
+        } => format!("({} at {}, {})", group(matrix), group(row), group(column)),
         ExprKind::Member {
             object,
             name,
@@ -105,6 +110,7 @@ fn operators_group_by_precedence_and_to_the_left() {
         ("E.A(1, b).c", "((E . A(1, b)) . c)"),
         ("Some(1)?", "(Some(1) ?)"),
         ("None", "None"),
+        ("a[i, j + 1] * 2", "((a at i, (j + 1)) * 2)"),
         ("P(a = 1, b = c == d)", "P{a: 1, b: (c == d)}"),
         ("g(a == 1, b)", "g((a == 1), b)"),
         ("match a { _ => 1 } + 2", "(match a [1] + 2)"),
@@ -221,7 +227,8 @@ fn malformed_syntax_is_rejected_at_the_right_token() {
         ("[1 2]", "2"),
         ("[,]", ","),
         ("a[]", "]"),
-        ("a[1, 2]", ","),
+        ("a[1, 2, 3]", ","),
+        ("a[1..2, 3]", ","),
         ("var a;", ";"),
         ("var let = 1;", "let"),
         ("let a: Array<> = 1;", ">"),
@@ -492,6 +499,15 @@ fn spans_nest() {
                 expr(span, end);
             }
             ExprKind::Try(x) => expr(span, x),
+            ExprKind::Cell {
+                matrix,
+                row,
+                column,
+            } => {
+                expr(span, matrix);
+                expr(span, row);
+                expr(span, column);
+            }
             ExprKind::Build(_, fields) => fields.iter().for_each(|f| expr(span, &f.1)),
             ExprKind::Member {
                 object, arguments, ..

@@ -1,0 +1,8 @@
+module preview.demean;
+
+fn main() -> F64 {
+  let x: Matrix<F64, 3, 2> = Matrix(columns = [[1.0, 1.0, 1.0], [2.0, 4.0, 9.0]]);
+  let price = column(x, 1);
+  let centered = price - sum(price) / to_f64(row_count(x));
+  centered[0] * 100.0 + centered[2]
+}

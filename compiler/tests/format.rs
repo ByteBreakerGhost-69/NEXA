@@ -239,6 +239,7 @@ fn every_parsable_corpus_file_can_be_formatted() {
         "test-vectors/preview1/missing",
         "test-vectors/preview1/domain",
         "test-vectors/preview1/types",
+        "test-vectors/preview1/shapes",
         "examples/mvp",
     ];
     let mut folders: Vec<_> = folders.iter().map(|f| root.join(f)).collect();
@@ -260,7 +261,7 @@ fn every_parsable_corpus_file_can_be_formatted() {
         }
     }
     // The duplicate function is in neither group: parsing rejects it, formatting does not.
-    assert_eq!((formatted, refused), (68, 6));
+    assert_eq!((formatted, refused), (73, 6));
 }
 
 #[test]

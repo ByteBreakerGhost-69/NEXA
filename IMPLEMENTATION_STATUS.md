@@ -3,7 +3,7 @@
 Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not listed are `NOT_STARTED`. For requirements about documents, `ASSUMED` means reviewed but not covered by an automated check.
 
 **M1:** exited on 2026-12-20; see `M1_EXIT_RECORD.md`. **M0:** exited on 2026-12-20; see `M0_EXIT_RECORD.md`.
-**M2 and the MVP:** completed on 2026-12-20; see `M2_EXIT_RECORD.md`. **M3:** in progress under ADR-016; slices 1 to 4 are implemented: `var` and arrays; `Option`, `Result`, `match`, records, and enums; missing values; units, currencies, dates, and probabilities. **Next:** M3 slice 5, sizes in types and matrices.
+**M2 and the MVP:** completed on 2026-12-20; see `M2_EXIT_RECORD.md`. **M3:** in progress under ADR-016; slices 1 to 5 are implemented: `var` and arrays; `Option`, `Result`, `match`, records, and enums; missing values; units, currencies, dates, and probabilities; sizes and matrices. **Next:** M3 slice 6, exit review.
 
 | Requirement ID | Implementation status | Verification/evidence status | Source files | Test/evidence references | Command execution | Last checked | Notes/limitations |
 |---|---|---|---|---|---|---|---|
@@ -69,6 +69,7 @@ Field meanings are in `IMPLEMENTATION_STATUS_TEMPLATE.md`. Requirements not list
 | TYPE-003 | IMPLEMENTED | TESTED | `compiler/src/check/domain.rs`, `compiler/src/units.rs` | `domain.rs`, `P1-UNIT-*` and `P1-TYPE-*` vectors | RUN | 2027-01-01 | Units have no scales. |
 | TYPE-004 | IMPLEMENTED | TESTED | `compiler/src/check/domain.rs` | `domain.rs`, `P1-CURRENCY-*` and `P1-TYPE-*` vectors | RUN | 2027-01-01 | Whether a rate's date and source are right cannot be checked. Prices per unit, such as USD per kilogram, are not covered. |
 | TYPE-012 | IMPLEMENTED | TESTED | `compiler/src/check/domain.rs`, `compiler/src/interpret.rs` | `domain.rs`, `P1-PROBABILITY-*` vectors | RUN | 2027-01-01 | — |
+| TYPE-005 | IMPLEMENTED | TESTED | `compiler/src/check/shapes.rs`, `compiler/src/matrix.rs` | `shapes.rs`, `P1-SHAPE-*` vectors | RUN | 2027-01-01 | Arrays and matrices. There are no tensors of higher rank. |
 
 ## Interpreter evidence
 - 1,000,000 random well-typed programs gave the same value, or the same error at the same place, as a second evaluator in `compiler/tests/oracle.rs` (`NEXA_FUZZ_ITERATIONS=1000000`, `NEXA_FUZZ_SEED=2026`). The second evaluator has the same author.

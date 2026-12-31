@@ -270,6 +270,15 @@ impl Layout<'_> {
                 self.expression(start, level);
                 self.expression(end, level);
             }
+            ExprKind::Cell {
+                matrix,
+                row,
+                column,
+            } => {
+                self.expression(matrix, level);
+                self.expression(row, level);
+                self.expression(column, level);
+            }
             ExprKind::Build(_, fields) => {
                 for (_, value) in fields {
                     self.expression(value, level);
@@ -348,6 +357,11 @@ fn needs_lines(expr: &Expr) -> bool {
             object, arguments, ..
         } => needs_lines(object) || arguments.iter().flatten().any(needs_lines),
         ExprKind::Try(operand) => needs_lines(operand),
+        ExprKind::Cell {
+            matrix,
+            row,
+            column,
+        } => needs_lines(matrix) || needs_lines(row) || needs_lines(column),
         ExprKind::Call(_, arguments) => arguments.iter().any(needs_lines),
         ExprKind::Unary(_, operand) => needs_lines(operand),
         ExprKind::Binary(_, left, right) => needs_lines(left) || needs_lines(right),
