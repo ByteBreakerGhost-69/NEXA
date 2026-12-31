@@ -91,6 +91,34 @@ fn sizes_are_known_forgotten_and_checked() {
         ("F64", "three([1.0, 2.0, 3.0, 4.0][1..4])", "9.0"),
         ("F64", "three(repeat(2.0, 3))", "6.0"),
         ("Array<I64, 0>", "[]", "[]"),
+        // The sizes of one value say nothing about the sizes of its neighbors.
+        (
+            "Array<Array<F64>>",
+            "if false { [[1.0, 2.0]] } else { [some(3)] }",
+            "[[1.0, 1.0, 1.0]]",
+        ),
+        (
+            "Array<Array<F64>>",
+            "match Some(1) { None => [[1.0, 2.0]], Some(_) => [some(1)] }",
+            "[[1.0]]",
+        ),
+        ("Bool", "[[1.0, 2.0]] == [some(3)]", "false"),
+        (
+            "Array<Array<Array<F64>>>",
+            "push([[[1.0]]], [some(2)])",
+            "[[[1.0]], [[1.0, 1.0]]]",
+        ),
+        ("Array<F64>", "value_or(Some([1.0]), [1.0, 2.0])", "[1.0]"),
+        (
+            "Array<Array<F64>>",
+            "value_or(Some([[1.0]]), [some(2)])",
+            "[[1.0]]",
+        ),
+        (
+            "Array<Array<F64>>",
+            "fill_missing([None, Some([1.0])], some(2))",
+            "[[1.0, 1.0], [1.0]]",
+        ),
     ]);
     fails(
         Code::ShapeMismatch,

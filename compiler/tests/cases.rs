@@ -81,6 +81,11 @@ fn records_hold_named_values() {
                 "var a = p(1); a.x = a.x * 2.0; a",
                 "P(name = \"p\", x = 3.0, all = [1])",
             ),
+            // The copy that a change makes has the other fields of the original.
+            (
+                "let a = p(1); var b = a; b.x = 9.0; if a.x < 2.0 { b } else { a }",
+                "P(name = \"p\", x = 9.0, all = [1])",
+            ),
             // Changing one record leaves the others alone.
             (
                 "let a = p(1); var b = a; b.x = 9.0; a",

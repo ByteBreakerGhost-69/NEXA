@@ -257,7 +257,12 @@ impl<'a> Checker<'a> {
             }
             self.scopes.push(HashMap::new());
             let binders = self.binders(&arm.pattern, case.map(|c| ty.case_values(c)))?;
-            let body = self.arm_body(arm, result_type.as_ref())?;
+            // Only the place of the whole match can require a size.
+            let hint = match checked.is_empty() {
+                true => wanted.cloned(),
+                false => result_type.as_ref().map(Type::without_sizes),
+            };
+            let body = self.arm_body(arm, hint.as_ref())?;
             self.scopes.pop();
             let (found, place) = result(&body);
             match checked.first() {

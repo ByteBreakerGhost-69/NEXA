@@ -186,11 +186,25 @@ impl Generator {
     }
 
     fn type_name(&mut self) {
-        if self.random.one_in(4) {
-            self.both("Array");
-            self.both("<");
-            self.type_name();
-            return self.both(">");
+        match self.random.below(12) {
+            0 => {
+                self.all("Array <");
+                self.type_name();
+                if self.random.one_in(3) {
+                    self.all(", 3");
+                }
+                return self.both(">");
+            }
+            1 => {
+                self.all("Result <");
+                self.type_name();
+                self.both(",");
+                self.type_name();
+                return self.both(">");
+            }
+            2 => return self.all("Quantity < F64 , 1 / a * b / a >"),
+            3 => return self.name(),
+            _ => {}
         }
         let name = self.random.pick(TYPES);
         self.both(name);
@@ -215,6 +229,35 @@ impl Generator {
                 self.both(";");
                 continue;
             }
+            match self.random.below(8) {
+                0 => {
+                    let word = self.random.pick(&["unit", "currency"]);
+                    self.all(&format!("{word} u{i} , w{i} ;"));
+                    continue;
+                }
+                1 => {
+                    self.all(&format!("record r{i} {{"));
+                    self.members(|g| {
+                        g.name();
+                        g.both(":");
+                        g.type_name();
+                    });
+                    continue;
+                }
+                2 => {
+                    self.all(&format!("enum e{i} {{"));
+                    self.members(|g| {
+                        g.name();
+                        if g.random.one_in(2) {
+                            g.both("(");
+                            g.type_name();
+                            g.both(")");
+                        }
+                    });
+                    continue;
+                }
+                _ => {}
+            }
             self.all(&format!("fn f{i} ("));
             for p in 0..self.random.below(3) {
                 if p > 0 {
@@ -228,6 +271,34 @@ impl Generator {
             self.type_name();
             self.block(4);
         }
+    }
+
+    /// One to three items, a comma between them and perhaps after them, and `}`.
+    fn members(&mut self, mut item: impl FnMut(&mut Self)) {
+        let count = 1 + self.random.below(3);
+        for i in 0..count {
+            item(self);
+            if i + 1 < count || self.random.one_in(2) {
+                self.both(",");
+            }
+        }
+        self.both("}");
+    }
+
+    fn matching(&mut self, depth: usize) {
+        self.both("match");
+        self.expression(0, depth);
+        self.both("{");
+        self.members(|g| {
+            let pattern = ["_", "a", "None", "Some ( b )", "x1 ( _ , a )"];
+            let pattern = g.random.pick(&pattern);
+            g.all(pattern);
+            g.both("=>");
+            match g.random.one_in(2) {
+                true => g.block(depth),
+                false => g.expression(0, depth),
+            }
+        });
     }
 
     fn block(&mut self, depth: usize) {
@@ -264,10 +335,21 @@ impl Generator {
                 }
                 3 => {
                     self.name();
-                    if self.random.one_in(2) {
-                        self.both("[");
-                        self.expression(0, depth);
-                        self.both("]");
+                    match self.random.below(4) {
+                        0 => {
+                            self.both("[");
+                            self.expression(0, depth);
+                            if self.random.one_in(3) {
+                                self.both(",");
+                                self.expression(0, depth);
+                            }
+                            self.both("]");
+                        }
+                        1 => {
+                            self.both(".");
+                            self.name();
+                        }
+                        _ => {}
                     }
                     self.both("=");
                     self.expression(0, depth);
@@ -279,6 +361,10 @@ impl Generator {
                     self.both("in");
                     self.expression(0, depth);
                     self.block(depth - 1);
+                }
+                5 if depth > 0 && self.random.one_in(3) => {
+                    self.matching(depth - 1);
+                    self.all("return ;");
                 }
                 5 if depth > 0 => {
                     self.both("if");
@@ -336,7 +422,7 @@ impl Generator {
     }
 
     fn primary(&mut self, depth: usize) {
-        match self.random.below(if depth == 0 { 2 } else { 6 }) {
+        match self.random.below(if depth == 0 { 2 } else { 10 }) {
             0 => self.name(),
             1 => {
                 let atom = self.random.pick(ATOMS);
@@ -369,10 +455,39 @@ impl Generator {
                 self.both("[");
                 self.expression(0, depth - 1);
                 if self.random.one_in(2) {
-                    self.both("..");
+                    let separator = self.random.pick(&["..", ","]);
+                    self.both(separator);
                     self.expression(0, depth - 1);
                 }
                 self.both("]");
+            }
+            5 => self.matching(depth - 1),
+            6 => {
+                self.name();
+                self.both("(");
+                for i in 0..1 + self.random.below(2) {
+                    if i > 0 {
+                        self.both(",");
+                    }
+                    self.name();
+                    self.both("=");
+                    self.expression(0, depth - 1);
+                }
+                self.both(")");
+            }
+            7 => {
+                self.primary(depth - 1);
+                self.both(".");
+                self.name();
+                if self.random.one_in(3) {
+                    self.both("(");
+                    self.expression(0, depth - 1);
+                    self.both(")");
+                }
+            }
+            8 => {
+                self.primary(depth - 1);
+                self.both("?");
             }
             _ => {
                 self.both("if");
@@ -441,7 +556,8 @@ fn generated_programs_parse_and_format() {
 
 fn corpus() -> Vec<Vec<u8>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let mut folders = vec![root.join("test-vectors/mvp"), root.join("examples/mvp")];
+    let folders = ["test-vectors/mvp", "test-vectors/preview1", "examples/mvp"];
+    let mut folders: Vec<_> = folders.iter().map(|f| root.join(f)).collect();
     let mut files = Vec::new();
     while let Some(folder) = folders.pop() {
         for entry in std::fs::read_dir(folder).unwrap() {

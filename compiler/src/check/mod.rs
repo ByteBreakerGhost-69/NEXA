@@ -301,7 +301,9 @@ impl<'a> Checker<'a> {
     }
 
     /// Here and below, `wanted` is the type that the place requires, if it requires
-    /// one. It gives `[]` its type; the caller still compares the result.
+    /// one. It gives `[]` its type; the caller still compares the result. A type that
+    /// only comes from a neighboring value is passed without sizes, because the sizes
+    /// of that value are no requirement.
     fn block(&mut self, block: &'a ast::Block, wanted: Option<&Type>) -> Result<Box<Block>> {
         self.scopes.push(HashMap::new());
         let checked = self.block_contents(block, wanted)?;
@@ -853,8 +855,15 @@ impl<'a> Checker<'a> {
                     (option, value.clone(), value)
                 };
                 let before = self.assignments;
-                let other = self.expression(&arguments[1], Some(&value))?;
+                let other = self.expression(&arguments[1], Some(&value.without_sizes()))?;
+                let value = value.join(&other.ty).unwrap_or(value);
                 let mut other = *coerce(&value, other)?;
+                let ty = match (builtin, ty) {
+                    (Builtin::FillMissing, Type::Array(_, length)) => {
+                        Type::Array(Arc::new(value), length)
+                    }
+                    _ => value,
+                };
                 self.fetch_late(&mut first, before);
                 self.fetch_late(&mut other, self.assignments);
                 return Ok((ty, ExprKind::Builtin(builtin, vec![*first, other])));
@@ -862,7 +871,7 @@ impl<'a> Checker<'a> {
             Builtin::Push => {
                 let (mut array, element) = self.array_operand(&arguments[0], wanted)?;
                 let before = self.assignments;
-                let added = self.expression(&arguments[1], Some(&element))?;
+                let added = self.expression(&arguments[1], Some(&element.without_sizes()))?;
                 // The new element decides nothing about the sizes of inner arrays.
                 let joined = element.join(&added.ty);
                 let element = joined.unwrap_or(element);
@@ -1021,7 +1030,7 @@ impl<'a> Checker<'a> {
             return Err(mismatch(expected, &left.ty, left.node.span));
         }
         let before = self.assignments;
-        let mut right = self.operand(right, &left.ty)?;
+        let mut right = self.operand(right, &left.ty.without_sizes())?;
         self.fetch_late(&mut left, before);
         self.fetch_late(&mut right, self.assignments);
         Ok((Type::Bool, ExprKind::Compare(comparison, left, right)))
@@ -1037,7 +1046,7 @@ impl<'a> Checker<'a> {
         let condition = self.operand(condition, &Type::Bool)?;
         let then_block = self.block(then_block, wanted)?;
         let ty = result(&then_block).0.clone();
-        let else_block = self.block(else_block, Some(&ty))?;
+        let else_block = self.block(else_block, Some(&ty.without_sizes()))?;
         let (found, span) = result(&else_block);
         same(&ty, found, span)?;
         let ty = ty.join(found).expect("the types differ at most in sizes");

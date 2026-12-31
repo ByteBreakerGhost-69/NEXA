@@ -111,5 +111,9 @@ See the due dates in `ADR/README.md`.
 - Five Preview 1 vectors. Schemas `ast`, `hir`, and `value` are version 0.5.
 - The Git commit of slice 4, `f92b3df`, lacks a description because of a mistake in a script.
 
+## Added in M3 slice 6
+- `value_oracle.rs`: random programs with records, enums, `Option`, `Result`, `match`, `?`, and gaps, compared with a second evaluator. The parser tests now generate all syntax of grammar v0.2.
+- Fixed: the length of an array in one branch of an `if` or `match`, or in one operand, was required of its neighbor. Correct programs could end with `NEXA-SHAPE-0001`. A longer random run found it.
+
 ## Known issues not addressed
 `schemas/ir-envelope.schema.json` still lists HIR as a level, but cannot hold literal values or symbols. HIR uses its own schema; the envelope is to be revised for MIR in M6. M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `NUM-006` is scheduled at M12.
