@@ -133,6 +133,7 @@ fn with_gaps(element: &Type) -> Option<&Type> {
 }
 
 fn buffer_bytes(element: &Type, length: usize) -> Option<u64> {
+    let element = &element.stored();
     let length = length as u64;
     let (value, bitmap) = match with_gaps(element) {
         Some(value) => (value, length.div_ceil(8)),
@@ -148,8 +149,12 @@ fn element_bytes(ty: &Type) -> u64 {
         Type::I64 | Type::F64 => 8,
         Type::String => 16,
         Type::Array(_) => 24,
-        Type::Option(_) | Type::Result(_) | Type::Record(_) | Type::Enum(_) => VALUE_BYTES,
-        Type::Unit => unreachable!("the checker rejects arrays of Unit"),
+        Type::Option(_)
+        | Type::Result(_)
+        | Type::Record(_)
+        | Type::Enum(_)
+        | Type::ExchangeRate(_) => VALUE_BYTES,
+        _ => unreachable!("{ty} is not stored in arrays"),
     }
 }
 
@@ -187,10 +192,12 @@ impl Elements {
             Type::F64 => Elements::F64(Vec::with_capacity(n)),
             Type::String => Elements::String(Vec::with_capacity(n)),
             Type::Array(_) => Elements::Array(ty.clone(), Vec::with_capacity(n)),
-            Type::Option(_) | Type::Result(_) | Type::Record(_) | Type::Enum(_) => {
-                Elements::Composite(ty.clone(), Vec::with_capacity(n))
-            }
-            Type::Unit => unreachable!("the checker rejects arrays of Unit"),
+            Type::Option(_)
+            | Type::Result(_)
+            | Type::Record(_)
+            | Type::Enum(_)
+            | Type::ExchangeRate(_) => Elements::Composite(ty.clone(), Vec::with_capacity(n)),
+            _ => unreachable!("{ty} is not stored in arrays"),
         }
     }
 
@@ -271,6 +278,7 @@ struct Buffer {
 
 impl Buffer {
     fn with_capacity(element: &Type, length: usize, charge: Charge) -> Self {
+        let element = &element.stored();
         let values = with_gaps(element);
         Buffer {
             elements: Elements::with_capacity(values.unwrap_or(element), length),

@@ -4,7 +4,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::diagnostic::{Code, Diagnostic, ExceededLimit, Location, Stage};
-use crate::hir::Program;
+use crate::hir::{Program, Type};
 use crate::interpret;
 use crate::value::Value;
 use crate::{Options, RunLimits, check, parse};
@@ -32,6 +32,12 @@ impl RunLimits {
 /// The work happens on one thread with a stack sized for the limits. A panic in
 /// any stage becomes `NEXA-INTERNAL-0001`; it never looks like a result.
 pub fn execute(source: &[u8], options: &Options) -> Result<Value> {
+    execute_typed(source, options).map(|(value, _)| value)
+}
+
+/// Like [`execute`], and also returns the type of the result in the program, which
+/// tells its unit or currency.
+pub fn execute_typed(source: &[u8], options: &Options) -> Result<(Value, Type)> {
     let no_stack = || {
         let configured = options.run_limits.max_evaluation_depth;
         Box::new(Diagnostic {
@@ -55,14 +61,17 @@ pub fn execute(source: &[u8], options: &Options) -> Result<Value> {
     })
 }
 
-fn stages(source: &[u8], options: &Options) -> Result<Value> {
+fn stages(source: &[u8], options: &Options) -> Result<(Value, Type)> {
     let module = guard(Stage::Parse, || parse(source, options))?;
     let program = guard(Stage::TypeCheck, || check(&module))?;
     guard(Stage::AfterTypeCheck, || {
         assert_invariants(&program, options.inject_fault);
         Ok(())
     })?;
-    guard(Stage::Run, || interpret::run(&program, options))
+    let value = guard(Stage::Run, || interpret::run(&program, options))?;
+    let entry = program.functions.iter().find(|f| f.name == options.entry);
+    let entry = entry.expect("the entry point has just run");
+    Ok((value, entry.return_type.clone()))
 }
 
 fn guard<T>(stage: Stage, work: impl FnOnce() -> Result<T>) -> Result<T> {

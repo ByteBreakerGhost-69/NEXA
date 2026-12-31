@@ -21,6 +21,8 @@ This registry defines the stable baseline diagnostic codes used by the MVP golde
 | Category | Stable code | Meaning | Status | Expected source location |
 |---|---|---|---|---|
 | Assignment to an immutable name | `NEXA-BIND-0001` | The target of an assignment is not a `var` variable. | Preview 1 | Name in the target, plus related declaration. |
+| Incompatible units | `NEXA-TYPE-0003` | Quantities with different units are added, subtracted, compared, or exchanged for each other. | Preview 1 | The second operand, or the value that does not fit. |
+| Incompatible currencies | `NEXA-TYPE-0004` | Currencies are mixed, or a conversion lacks a fitting rate, date, or source. | Preview 1 | The second operand, or the value that does not fit. |
 | Undetermined type | `NEXA-TYPE-0006` | Nothing states the type of an expression such as `[]`. | Preview 1 | Expression span. |
 | Match coverage | `NEXA-TYPE-0007` | A `match` leaves a case out, or has an arm that never runs. | Preview 1 | The `match`, or the pattern that never runs. |
 | Index out of range | `NEXA-INDEX-0001` | An index or slice lies outside the array. | Preview 1 | Index expression, or the whole slice. |
@@ -29,8 +31,6 @@ This registry defines the stable baseline diagnostic codes used by the MVP golde
 
 ## Preview-specific codes already used by the corpus
 - `NEXA-VERIFY-0001`: a supported contract obligation fails; expected verification status is `FAILED`.
-- `NEXA-TYPE-0003`: incompatible unit/quantity operation (Preview 1).
-- `NEXA-TYPE-0004`: incompatible currency operation or missing explicit conversion context (Preview 1).
 - `SCHEMA-AGENT-APPROVAL`: protocol policy validation error for mutation without approval (Preview 2; not a language compiler diagnostic).
 
 ## Registry rules

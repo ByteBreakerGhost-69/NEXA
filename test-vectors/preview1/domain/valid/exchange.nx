@@ -1,0 +1,13 @@
+module preview.exchange;
+
+currency USD, IDR;
+
+fn main() -> Currency<IDR> {
+  let rate = ExchangeRate(
+    from = USD(1.0),
+    to = IDR(16000.0),
+    date = Date(2026, 12, 24),
+    source = "example, not a real rate"
+  );
+  convert(USD(25.0), rate)
+}

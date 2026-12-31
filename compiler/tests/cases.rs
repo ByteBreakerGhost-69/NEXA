@@ -19,6 +19,10 @@ fn main_of(of: &str, body: &str) -> String {
     )
 }
 
+fn json(value: &Value) -> String {
+    value.to_json(&value.ty())
+}
+
 fn outcome(source: &str) -> Result<Value, Box<Diagnostic>> {
     execute(source.as_bytes(), &Options::default())
 }
@@ -27,7 +31,7 @@ fn outcome(source: &str) -> Result<Value, Box<Diagnostic>> {
 fn gives(of: &str, cases: &[(&str, &str)]) {
     for (body, expected) in cases {
         let value = outcome(&main_of(of, body)).unwrap_or_else(|d| panic!("{body}\n{d:?}"));
-        assert_eq!(value.show(100), *expected, "{body}");
+        assert_eq!(value.show(&value.ty(), 100), *expected, "{body}");
         assert_eq!(value.ty().to_string(), of, "{body}");
     }
 }
@@ -218,7 +222,7 @@ fn values_have_a_json_form() {
             "{\"type\":\"Result<I64, E>\",\"value\":{\"case\":\"Err\",\"values\":[{\"case\":\"B\",\"values\":[\"3\"]}]}}",
         ),
     ] {
-        assert_eq!(outcome(&main_of(of, body)).unwrap().to_json(), expected);
+        assert_eq!(json(&outcome(&main_of(of, body)).unwrap()), expected);
     }
 }
 

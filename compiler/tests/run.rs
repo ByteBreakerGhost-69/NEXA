@@ -222,7 +222,7 @@ fn values_of_every_type_can_be_returned() {
         ),
         (text, "{\"type\":\"String\",\"value\":\"a\\n\"}"),
     ] {
-        assert_eq!(value.to_json(), json);
+        assert_eq!(value.to_json(&value.ty()), json);
     }
 }
 
@@ -388,7 +388,7 @@ fn an_impossible_stack_is_a_diagnostic() {
 #[test]
 fn running_twice_gives_the_same_outcome() {
     let source = module("F64", "1.0 / 3.0 + zero_f() / zero_f()");
-    let json = || run(&source).to_json();
+    let json = || run(&source).to_json(&nexa::hir::Type::I64);
     assert_eq!(json(), json());
 }
 

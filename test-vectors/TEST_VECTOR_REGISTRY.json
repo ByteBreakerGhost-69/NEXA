@@ -239,9 +239,9 @@
       "expected": "test-vectors/expected/P1-TYPE-INVALID-001.expected.json",
       "tier": "PREVIEW_1",
       "category": "type_check",
-      "grammar_version": "preview1-draft",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "P1-TYPE-VALID-001",
@@ -249,9 +249,9 @@
       "expected": "test-vectors/expected/P1-TYPE-VALID-001.expected.json",
       "tier": "PREVIEW_1",
       "category": "type_check",
-      "grammar_version": "preview1-draft",
+      "grammar_version": "0.2",
       "expected_result": "ACCEPT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "P1-TYPE-INVALID-002",
@@ -259,9 +259,9 @@
       "expected": "test-vectors/expected/P1-TYPE-INVALID-002.expected.json",
       "tier": "PREVIEW_1",
       "category": "type_check",
-      "grammar_version": "preview1-draft",
+      "grammar_version": "0.2",
       "expected_result": "REJECT",
-      "evidence_kind": "SPECIFICATION_ORACLE_NOT_EXECUTED"
+      "evidence_kind": "PARSE_TESTED"
     },
     {
       "vector_id": "P2-PROTO-READ-001",
@@ -407,6 +407,76 @@
       "vector_id": "P1-MISSING-INVALID-001",
       "input": "test-vectors/preview1/missing/invalid/sum_with_gaps.nx",
       "expected": "test-vectors/expected/P1-MISSING-INVALID-001.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "type_check",
+      "grammar_version": "0.2",
+      "expected_result": "REJECT",
+      "evidence_kind": "PARSE_TESTED"
+    },
+    {
+      "vector_id": "P1-UNIT-VALID-001",
+      "input": "test-vectors/preview1/domain/valid/harvest.nx",
+      "expected": "test-vectors/expected/P1-UNIT-VALID-001.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-CURRENCY-VALID-001",
+      "input": "test-vectors/preview1/domain/valid/exchange.nx",
+      "expected": "test-vectors/expected/P1-CURRENCY-VALID-001.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-PROBABILITY-VALID-001",
+      "input": "test-vectors/preview1/domain/valid/odds.nx",
+      "expected": "test-vectors/expected/P1-PROBABILITY-VALID-001.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-PROBABILITY-VALID-002",
+      "input": "test-vectors/preview1/domain/valid/bounds.nx",
+      "expected": "test-vectors/expected/P1-PROBABILITY-VALID-002.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-PROBABILITY-INVALID-001",
+      "input": "test-vectors/preview1/domain/invalid/below_zero.nx",
+      "expected": "test-vectors/expected/P1-PROBABILITY-INVALID-001.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "type_check",
+      "grammar_version": "0.2",
+      "expected_result": "REJECT",
+      "evidence_kind": "PARSE_TESTED"
+    },
+    {
+      "vector_id": "P1-PROBABILITY-INVALID-002",
+      "input": "test-vectors/preview1/domain/invalid/above_one.nx",
+      "expected": "test-vectors/expected/P1-PROBABILITY-INVALID-002.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "RUNTIME_ERROR",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-CURRENCY-INVALID-001",
+      "input": "test-vectors/preview1/domain/invalid/undated_rate.nx",
+      "expected": "test-vectors/expected/P1-CURRENCY-INVALID-001.expected.json",
       "tier": "PREVIEW_1",
       "category": "type_check",
       "grammar_version": "0.2",

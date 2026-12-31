@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::array::{self, Array, Failure, Memory, Number, Operand};
+use crate::date;
 use crate::diagnostic::{Code, Diagnostic, ExceededLimit, Location, Span, Stage};
 use crate::hir::{
     Arithmetic, Arm, Block, Builtin, Comparison, Expr, ExprKind, Function, FunctionId, LocalId,
@@ -324,6 +325,7 @@ impl Interpreter<'_> {
             ExprKind::Field(record, field) => self.field(record, *field as usize),
             ExprKind::Try(operand, returned) => self.propagate(e.node.span, operand, returned),
             ExprKind::Match(value, arms) => self.match_arms(value, arms),
+            ExprKind::Tag(value) => self.expression(value),
             ExprKind::Call(id, arguments) => self.call(e.node.span, *id, arguments),
             ExprKind::Negate(operand) => self.negate(e, operand),
             ExprKind::Not(operand) => Ok(Value::Bool(!self.bool(operand)?)),
@@ -547,6 +549,40 @@ impl Interpreter<'_> {
             Builtin::ValueOr => {
                 let (option, other) = (as_composite(next()), next());
                 Ok(into_values(option).pop().unwrap_or(other))
+            }
+            Builtin::Probability => {
+                let value = next();
+                let Value::F64(number) = value else {
+                    unreachable!("the checker requires F64, not {value:?}")
+                };
+                // NaN lies in no range.
+                if !(0.0..=1.0).contains(&number) {
+                    let message = format!("{number:?} is not a probability from 0 to 1");
+                    return Err(error(Code::ValueOutOfRange, &message, span));
+                }
+                Ok(value)
+            }
+            Builtin::Date => {
+                let (year, month, day) = (as_i64(next()), as_i64(next()), as_i64(next()));
+                let days = date::days(year, month, day);
+                days.map(Value::I64).ok_or_else(|| {
+                    let message = format!("There is no date {year}-{month:02}-{day:02}");
+                    error(Code::ValueOutOfRange, &message, span)
+                })
+            }
+            Builtin::ExchangeRate => {
+                let value = next();
+                let reason = match rate(&value) {
+                    Some((_, "")) => "An exchange rate needs a source",
+                    Some(_) => return Ok(value),
+                    None => "The amounts of an exchange rate must be positive and finite",
+                };
+                Err(error(Code::ValueOutOfRange, reason, span))
+            }
+            Builtin::Convert => {
+                let (amount, given) = (next(), next());
+                let (factor, _) = rate(&given).expect("checked when it was built");
+                self.combine(e, Arithmetic::Multiply, amount, Value::F64(factor))
             }
             Builtin::ToF64 => {
                 let value = as_i64(next());
@@ -795,6 +831,20 @@ fn as_array(value: Value) -> Array {
         Value::Array(array) => array,
         value => unreachable!("the checker requires an array, not {value:?}"),
     }
+}
+
+/// The factor and the source of an exchange rate, if its amounts make sense.
+fn rate(value: &Value) -> Option<(f64, &str)> {
+    let Value::Composite(rate) = value else {
+        unreachable!("the checker requires an exchange rate, not {value:?}")
+    };
+    let [Value::F64(from), Value::F64(to), _, Value::String(source)] = rate.values() else {
+        unreachable!("an exchange rate has four values")
+    };
+    let positive = |x: f64| x > 0.0 && x.is_finite();
+    let factor = to / from;
+    let sound = positive(*from) && positive(*to) && positive(factor);
+    sound.then(|| (factor, source.trim()))
 }
 
 fn as_composite(value: Value) -> Arc<Composite> {

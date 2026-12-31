@@ -1,6 +1,6 @@
 # M3 Language Design — Grammar v0.2
 
-**Status:** accepted on 2026-12-26 (ADR-016). Slices 1 to 3 are implemented: their rules are now in PRDs 02, 03, and 04, which take precedence. The rest is planned.
+**Status:** accepted on 2026-12-26 (ADR-016). Slices 1 to 4 are implemented: their rules are now in PRDs 02, 03, and 04, which take precedence. The rest is planned.
 **Decided by the project owner on 2026-12-25:** the first element has index 0, and `var` declares variables that can change.
 
 `design/grammar_check.py` reads the grammar in section 9 and every example in this file. It checks that each example has exactly one reading.
@@ -230,7 +230,7 @@ fn main() -> Currency<IDR> {
 Result: 400000.0 IDR.
 
 - `Currency<USD>` and `Currency<IDR>` cannot be added or compared. An amount can be multiplied or divided by an `F64`, and two amounts of one currency give a plain ratio.
-- Only `convert` changes a currency. It needs a rate with a date and a source (TYPE-004) and works only in the direction of the rate.
+- `convert` also works on arrays of amounts. Only `convert` changes a currency. It needs a rate with a date and a source (TYPE-004) and works only in the direction of the rate.
 - Amounts are `F64`, so they are not exact to the cent. Exact decimal amounts are not part of M3.
 - An amount has no date. NEXA makes the date of a rate visible but cannot tell whether it is the right one.
 

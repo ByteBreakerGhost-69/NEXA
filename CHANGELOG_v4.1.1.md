@@ -100,5 +100,11 @@ See the due dates in `ADR/README.md`.
 - An array literal takes its type from the first element that has one, so `[None, Some(1.0)]` needs no annotation.
 - Three Preview 1 vectors.
 
+## Added in M3 slice 4
+- Units and currencies (TYPE-003, TYPE-004), exchange rates with a date and a source, `convert`, dates, and probabilities (TYPE-012). PRD 03 section 3.6 and PRD 04 section 4.2 have the rules.
+- Results show their unit or currency.
+- Seven Preview 1 vectors. The three oldest Preview 1 vectors now declare the names they use and are executed; `currency_implicit.nx` has the return type it lacked. `MVP-SYN-INVALID-004` uses the name `Distance`, because `Quantity` is now a type.
+- Schemas `ast`, `hir`, and `value` are version 0.4.
+
 ## Known issues not addressed
-`schemas/ir-envelope.schema.json` still lists HIR as a level, but cannot hold literal values or symbols. HIR uses its own schema; the envelope is to be revised for MIR in M6. M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `currency_implicit.nx` omits a return type; `NUM-006` is scheduled at M12.
+`schemas/ir-envelope.schema.json` still lists HIR as a level, but cannot hold literal values or symbols. HIR uses its own schema; the envelope is to be revised for MIR in M6. M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `NUM-006` is scheduled at M12.

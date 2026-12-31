@@ -1,2 +1,3 @@
 module test.fx_bad;
-fn invalid(a: Currency<USD>, b: Currency<IDR>) { a + b }
+currency USD, IDR;
+fn invalid(a: Currency<USD>, b: Currency<IDR>) -> Currency<USD> { a + b }

@@ -8,7 +8,7 @@ use crate::diagnostic::Span;
 use crate::json;
 
 /// Version of `schemas/ast.schema.json` that [`Module::to_json`] follows.
-pub const SCHEMA_VERSION: &str = "0.3";
+pub const SCHEMA_VERSION: &str = "0.4";
 
 /// Identity and position of a node. IDs are assigned in parse order, so the same
 /// source and grammar version always produce the same IDs.
@@ -29,9 +29,27 @@ pub struct Name<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TypeName<'a> {
     pub name: Name<'a>,
-    pub arguments: Vec<TypeName<'a>>,
+    pub arguments: Vec<TypeArgument<'a>>,
     /// Covers the arguments and their brackets.
     pub span: Span,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TypeArgument<'a> {
+    Type(TypeName<'a>),
+    /// A size, or the 1 in a unit such as `1 / Second`.
+    Number(&'a str, Span),
+    /// A unit such as `Meter / Second`. The first operator is `*`.
+    Product(Vec<(&'a str, TypeArgument<'a>)>, Span),
+}
+
+impl TypeArgument<'_> {
+    pub fn span(&self) -> Span {
+        match self {
+            TypeArgument::Type(t) => t.span,
+            TypeArgument::Number(_, span) | TypeArgument::Product(_, span) => *span,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -49,6 +67,15 @@ pub enum Item<'a> {
     Function(Function<'a>),
     Record(Record<'a>),
     Enum(Enum<'a>),
+    Labels(Labels<'a>),
+}
+
+/// `unit A, B;` or `currency A, B;`
+#[derive(Clone, Debug, PartialEq)]
+pub struct Labels<'a> {
+    pub node: Node,
+    pub names: Vec<Name<'a>>,
+    pub currency: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -228,6 +255,12 @@ impl Module<'_> {
                 out.push('}');
             }
             Item::Function(f) => function(out, f),
+            Item::Labels(l) => {
+                open(out, if l.currency { "Currency" } else { "Unit" }, l.node);
+                out.push_str(",\"names\":");
+                json::array(out, &l.names, name);
+                out.push('}');
+            }
             Item::Record(r) => {
                 open(out, "Record", r.node);
                 out.push_str(",\"name\":");
@@ -296,10 +329,35 @@ fn type_name(out: &mut String, t: &TypeName) {
     out.push_str("{\"name\":");
     json::string(out, &t.name.text);
     out.push_str(",\"arguments\":");
-    json::array(out, &t.arguments, type_name);
+    json::array(out, &t.arguments, type_argument);
     out.push_str(",\"span\":");
     span(out, t.span);
     out.push('}');
+}
+
+fn type_argument(out: &mut String, argument: &TypeArgument) {
+    match argument {
+        TypeArgument::Type(t) => type_name(out, t),
+        TypeArgument::Number(text, at) => {
+            json::push(out, format_args!("{{\"number\":\"{text}\",\"span\":"));
+            span(out, *at);
+            out.push('}');
+        }
+        TypeArgument::Product(factors, at) => {
+            out.push_str("{\"factors\":");
+            json::array(out, factors, |out, (operator, factor)| {
+                json::push(
+                    out,
+                    format_args!("{{\"operator\":\"{operator}\",\"factor\":"),
+                );
+                type_argument(out, factor);
+                out.push('}');
+            });
+            out.push_str(",\"span\":");
+            span(out, *at);
+            out.push('}');
+        }
+    }
 }
 
 fn parameter(out: &mut String, p: &Parameter) {

@@ -407,6 +407,14 @@ impl Ui {
             "count_missing",
             "fill_missing",
             "value_or",
+            "unit",
+            "currency",
+            "Quantity",
+            "Currency",
+            "Probability",
+            "Date",
+            "ExchangeRate",
+            "convert",
         ];
         let names = self.session.names().chain(WORDS.iter().copied());
         let fitting: Vec<_> = names.filter(|n| n.starts_with(&typed)).collect();
@@ -593,9 +601,9 @@ fn on_file(
     let note = |text: String| vec![Reply::Note(text)];
     let result = match command {
         "load" => return session.load(file, source),
-        "run" => nexa::execute(source, &options).map(|value| {
-            let shown = value.show(SHOWN_ELEMENTS);
-            vec![Reply::Value(shown, value.ty().to_string())]
+        "run" => nexa::execute_typed(source, &options).map(|(value, of)| {
+            let shown = value.show(&of, SHOWN_ELEMENTS);
+            vec![Reply::Value(shown, of.to_string())]
         }),
         "check" => parse(source, &options)
             .and_then(|module| check(&module))

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nexa.invalid/schemas/ast-0.3.schema.json",
+  "$id": "https://nexa.invalid/schemas/ast-0.4.schema.json",
   "title": "NEXA Syntax Tree, grammar v0.2",
   "type": "object",
   "additionalProperties": false,
@@ -45,6 +45,9 @@
           },
           {
             "$ref": "#/$defs/enum"
+          },
+          {
+            "$ref": "#/$defs/labels"
           }
         ]
       }
@@ -102,7 +105,7 @@
         "arguments": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/type_name"
+            "$ref": "#/$defs/type_argument"
           }
         },
         "span": {
@@ -1208,6 +1211,98 @@
           }
         }
       }
+    },
+    "labels": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "span",
+        "names"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "Unit",
+            "Currency"
+          ]
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "type_argument": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/type_name"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "number",
+            "span"
+          ],
+          "properties": {
+            "number": {
+              "type": "string",
+              "pattern": "^[0-9][0-9_]*$"
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "factors",
+            "span"
+          ],
+          "properties": {
+            "factors": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operator",
+                  "factor"
+                ],
+                "properties": {
+                  "operator": {
+                    "enum": [
+                      "*",
+                      "/"
+                    ]
+                  },
+                  "factor": {
+                    "$ref": "#/$defs/type_argument"
+                  }
+                }
+              },
+              "minItems": 2
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            }
+          }
+        }
+      ]
     }
   }
 }

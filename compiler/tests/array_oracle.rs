@@ -743,7 +743,7 @@ fn sharing_is_never_visible() {
             (Ok(value), Ok(found)) => {
                 let of = type_name(main.result);
                 let json = format!("{{\"type\":\"{of}\",\"value\":{}}}", value.json());
-                assert_eq!(found.to_json(), json, "{source}");
+                assert_eq!(found.to_json(&found.ty()), json, "{source}");
                 "value"
             }
             (Err(Stop::Error(code, span)), Err(d)) => {

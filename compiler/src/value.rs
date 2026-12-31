@@ -3,11 +3,11 @@
 use std::sync::Arc;
 
 use crate::array::{Array, Charge, Failure, Memory};
-use crate::hir::Type;
+use crate::hir::{RATE_FIELDS, Type};
 use crate::{json, printable};
 
 /// Version of `schemas/value.schema.json` that [`Value::to_json`] follows.
-pub const VALUE_SCHEMA_VERSION: &str = "0.3";
+pub const VALUE_SCHEMA_VERSION: &str = "0.4";
 
 #[derive(Clone, Debug)]
 pub enum Value {
@@ -43,6 +43,7 @@ impl Composite {
     fn field(&self, i: usize) -> &str {
         match &self.ty {
             Type::Record(definition) => &definition.cases[0].values[i].1,
+            Type::ExchangeRate(_) => RATE_FIELDS[i],
             _ => "",
         }
     }
@@ -76,6 +77,7 @@ impl Value {
         }))
     }
 
+    /// The type as far as the value itself shows it. It lacks units and the like.
     pub fn ty(&self) -> Type {
         match self {
             Value::Unit => Type::Unit,
@@ -130,107 +132,144 @@ impl Value {
         }
     }
 
-    /// Serializes the value. I64 and F64 are strings, because JSON numbers cannot
-    /// hold every value, such as a large I64, an infinity, or NaN.
-    pub fn to_json(&self) -> String {
+    /// Serializes the value. `ty` is its type in the program, which can say more than
+    /// the value itself, such as a unit. I64 and F64 are strings, because JSON numbers
+    /// cannot hold every value, such as a large I64, an infinity, or NaN.
+    pub fn to_json(&self, ty: &Type) -> String {
         let mut out = String::from("{\"type\":");
-        json::string(&mut out, &self.ty().to_string());
+        json::string(&mut out, &ty.to_string());
         if !matches!(self, Value::Unit) {
             out.push_str(",\"value\":");
-            self.write_json(&mut out);
+            self.write_json(&mut out, ty);
         }
         out.push('}');
         out
     }
 
-    fn write_json(&self, out: &mut String) {
-        match self {
-            Value::Unit => out.push_str("null"),
-            Value::Bool(value) => json::push(out, format_args!("{value}")),
-            Value::I64(value) => json::push(out, format_args!("\"{value}\"")),
-            Value::F64(value) => json::push(out, format_args!("\"{value:?}\"")),
-            Value::String(value) => json::string(out, value),
-            Value::Array(array) => json::array(out, array.iter(), |out, e| e.write_json(out)),
-            Value::Composite(composite) => {
-                let Some(case) = composite.case_name() else {
+    fn write_json(&self, out: &mut String, ty: &Type) {
+        match (self, ty) {
+            (Value::Unit, _) => out.push_str("null"),
+            (Value::Bool(value), _) => json::push(out, format_args!("{value}")),
+            (Value::I64(value), Type::Date) => json::push(out, format_args!("\"{}\"", Day(*value))),
+            (Value::I64(value), _) => json::push(out, format_args!("\"{value}\"")),
+            (Value::F64(value), _) => json::push(out, format_args!("\"{value:?}\"")),
+            (Value::String(value), _) => json::string(out, value),
+            (Value::Array(array), _) => {
+                let element = element_type(ty);
+                json::array(out, array.iter(), |out, e| e.write_json(out, &element));
+            }
+            (Value::Composite(composite), _) => {
+                let types = ty.case_values(composite.case);
+                let values = composite.values.iter().zip(&types);
+                let Some(names) = ty.case_names() else {
                     out.push('{');
-                    for (i, value) in composite.values.iter().enumerate() {
+                    for (i, (value, ty)) in values.enumerate() {
                         if i > 0 {
                             out.push(',');
                         }
                         json::string(out, composite.field(i));
                         out.push(':');
-                        value.write_json(out);
+                        value.write_json(out, ty);
                     }
                     return out.push('}');
                 };
                 out.push_str("{\"case\":");
-                json::string(out, case);
+                json::string(out, names[composite.case as usize]);
                 out.push_str(",\"values\":");
-                json::array(out, &composite.values, |out, v| v.write_json(out));
+                json::array(out, values, |out, (v, ty)| v.write_json(out, ty));
                 out.push('}');
             }
         }
     }
 
-    /// The value as people read it, close to how a program would write it. Shows at
-    /// most `most` elements of each array.
-    pub fn show(&self, most: usize) -> String {
+    /// The value as people read it, close to how a program would write it. `ty` is as
+    /// in [`Self::to_json`]. Shows at most `most` elements of each array.
+    pub fn show(&self, ty: &Type, most: usize) -> String {
         let mut out = String::new();
-        self.write(&mut out, most);
+        self.write(&mut out, ty, most);
         out
     }
 
-    fn write(&self, out: &mut String, most: usize) {
-        match self {
-            Value::Unit => out.push_str("()"),
-            Value::Bool(value) => json::push(out, format_args!("{value}")),
-            Value::I64(value) => json::push(out, format_args!("{value}")),
-            Value::F64(value) => json::push(out, format_args!("{value:?}")),
-            Value::String(value) => json::push(out, format_args!("\"{}\"", printable(value))),
-            Value::Array(array) => {
+    fn write(&self, out: &mut String, ty: &Type, most: usize) {
+        match (self, ty) {
+            (Value::Unit, _) => out.push_str("()"),
+            (Value::Bool(value), _) => json::push(out, format_args!("{value}")),
+            (Value::I64(value), Type::Date) => json::push(out, format_args!("{}", Day(*value))),
+            (Value::I64(value), _) => json::push(out, format_args!("{value}")),
+            (Value::F64(value), _) => json::push(out, format_args!("{value:?}")),
+            (Value::String(value), _) => {
+                json::push(out, format_args!("\"{}\"", printable(value)));
+            }
+            (Value::Array(array), _) => {
+                let element = element_type(ty);
                 let length = array.len();
                 let shorten = length > most;
                 let first = if shorten { most / 2 } else { length };
                 out.push('[');
-                for (i, element) in array.iter().take(first).enumerate() {
+                for (i, value) in array.iter().take(first).enumerate() {
                     if i > 0 {
                         out.push_str(", ");
                     }
-                    element.write(out, most);
+                    value.write(out, &element, most);
                 }
                 if shorten {
                     out.push_str(", ..., ");
                     let last = array.get(length - 1).expect("longer than `most`");
-                    last.write(out, most);
+                    last.write(out, &element, most);
                     return json::push(out, format_args!("] ({length} elements)"));
                 }
                 out.push(']');
             }
-            Value::Composite(composite) => {
-                match (&composite.ty, composite.case_name()) {
-                    (Type::Enum(definition), Some(case)) => {
+            (Value::Composite(composite), _) => {
+                let names = ty.case_names();
+                match (ty, &names) {
+                    (Type::Enum(definition), Some(names)) => {
+                        let case = names[composite.case as usize];
                         json::push(out, format_args!("{}.{case}", definition.name));
                     }
-                    (_, Some(case)) => out.push_str(case),
+                    (_, Some(names)) => out.push_str(names[composite.case as usize]),
+                    (Type::ExchangeRate(_), None) => out.push_str("ExchangeRate"),
                     (ty, None) => json::push(out, format_args!("{ty}")),
                 }
                 if composite.values.is_empty() {
                     return;
                 }
                 out.push('(');
-                for (i, value) in composite.values.iter().enumerate() {
+                let types = ty.case_values(composite.case);
+                for (i, (value, ty)) in composite.values.iter().zip(&types).enumerate() {
                     if i > 0 {
                         out.push_str(", ");
                     }
-                    if composite.case_name().is_none() {
+                    if names.is_none() {
                         json::push(out, format_args!("{} = ", composite.field(i)));
                     }
-                    value.write(out, most);
+                    value.write(out, ty, most);
                 }
                 out.push(')');
             }
         }
+        match ty {
+            Type::Quantity(quantity) => json::push(out, format_args!(" {}", quantity.1)),
+            Type::Currency(name) => json::push(out, format_args!(" {name}")),
+            _ => {}
+        }
+    }
+}
+
+fn element_type(array: &Type) -> Type {
+    match array {
+        Type::Array(element) => (**element).clone(),
+        other => unreachable!("{other} is not the type of an array"),
+    }
+}
+
+/// A date as text, such as 2026-12-24.
+struct Day(i64);
+
+impl std::fmt::Display for Day {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        let (year, month, day) = crate::date::civil(self.0);
+        write!(f, "{year:04}-{month:02}-{day:02}")
     }
 }
 

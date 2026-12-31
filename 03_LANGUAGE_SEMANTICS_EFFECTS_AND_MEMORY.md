@@ -97,6 +97,14 @@ An implementation may share storage and change it in place as long as no program
 
 The first three count each element toward `max_loop_iterations`. An array of `Option<Bool>`, `Option<I64>`, or `Option<F64>` counts, in `max_data_bytes`, like an array without `Option` and one bit more for each element.
 
+### 3.6 Units, currencies, dates, and probabilities (Preview 1; ADR-016)
+- Units and currencies exist only while a program is checked. A quantity is computed exactly like a plain number, and an amount like an `F64`, so amounts are not exact to the cent.
+- `convert(amount, rate)` multiplies the amount by `rate.to / rate.from`, which is computed first. The program states the date and source of a rate; NEXA cannot know whether they are right or fit the amount.
+- `ExchangeRate(from = ..., to = ..., date = ..., source = ...)` is `NEXA-RANGE-0001` unless both amounts and their ratio are positive and finite and the source is not blank.
+- `Probability(x)` is `NEXA-RANGE-0001` unless `0 <= x <= 1`; NaN is outside.
+- `Date(year, month, day)` is `NEXA-RANGE-0001` for a day that does not exist. Years go from 1 to 9999 in the Gregorian calendar, which is applied to all of them. Dates can be compared, and earlier is less.
+- The checker reports the same errors for literal arguments.
+
 ## 4. Effects and optimizer boundary
 MVP programs are treated as pure except for interpreter-level output in the CLI harness. Observable effects (`IO`, `State`, `Random`, `Device`, `Async`, `Unsafe`, `Foreign`) are introduced only in their assigned later milestone. An optimizer may not reorder observable effects. A pure MVP function has an empty effect set by definition.
 

@@ -199,6 +199,7 @@ impl Walk {
             ExprKind::Negate(operand)
             | ExprKind::Not(operand)
             | ExprKind::Field(operand, _)
+            | ExprKind::Tag(operand)
             | ExprKind::Try(operand, _) => self.expression(operand),
             ExprKind::Arithmetic(_, a, b) | ExprKind::Compare(_, a, b) | ExprKind::Index(a, b) => {
                 self.operands(&mut [a, b]);

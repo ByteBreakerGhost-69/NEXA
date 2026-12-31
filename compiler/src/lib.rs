@@ -8,6 +8,7 @@ mod array;
 pub mod ast;
 mod bits;
 mod check;
+mod date;
 pub mod diagnostic;
 mod execute;
 mod format;
@@ -18,16 +19,18 @@ mod last_use;
 mod lex;
 mod parse;
 mod report;
+mod units;
 mod value;
 
 pub use array::Array;
 pub use check::check;
 pub use diagnostic::{Code, Diagnostic, Location, Span, Stage};
-pub use execute::execute;
+pub use execute::{execute, execute_typed};
 pub use format::format;
 pub use json::string as write_json_string;
 pub use parse::parse;
 pub use report::{printable, render};
+pub use units::Units;
 pub use value::{Composite, VALUE_SCHEMA_VERSION, Value};
 
 pub const GRAMMAR_VERSION: &str = "0.2";

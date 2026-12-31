@@ -23,6 +23,8 @@ pub enum Code {
     UnknownName,
     TypeMismatch,
     LossyConversion,
+    UnitMismatch,
+    CurrencyMismatch,
     LiteralOutOfRange,
     UndeterminedType,
     MatchCoverage,
@@ -38,13 +40,15 @@ pub enum Code {
 }
 
 impl Code {
-    pub const ALL: [Code; 18] = [
+    pub const ALL: [Code; 20] = [
         Code::InvalidToken,
         Code::Parse,
         Code::DuplicateDeclaration,
         Code::UnknownName,
         Code::TypeMismatch,
         Code::LossyConversion,
+        Code::UnitMismatch,
+        Code::CurrencyMismatch,
         Code::LiteralOutOfRange,
         Code::UndeterminedType,
         Code::MatchCoverage,
@@ -67,6 +71,8 @@ impl Code {
             Code::UnknownName => "NEXA-NAME-0001",
             Code::TypeMismatch => "NEXA-TYPE-0001",
             Code::LossyConversion => "NEXA-TYPE-0002",
+            Code::UnitMismatch => "NEXA-TYPE-0003",
+            Code::CurrencyMismatch => "NEXA-TYPE-0004",
             Code::LiteralOutOfRange => "NEXA-TYPE-0005",
             Code::UndeterminedType => "NEXA-TYPE-0006",
             Code::MatchCoverage => "NEXA-TYPE-0007",

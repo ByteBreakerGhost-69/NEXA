@@ -98,8 +98,9 @@ impl Layout<'_> {
 
     fn module(&mut self, module: &Module) {
         self.start_line(module.node.span.start, 0, false);
-        let mut after_import = false;
+        let (mut after_import, mut after_labels) = (false, false);
         for item in &module.items {
+            let follows_labels = std::mem::take(&mut after_labels);
             match item {
                 Item::Import(import) => {
                     self.start_line(import.node.span.start, 0, !after_import);
@@ -113,6 +114,13 @@ impl Layout<'_> {
                     self.type_name(&function.return_type);
                     self.block(&function.body, 0);
                     after_import = false;
+                }
+                Item::Labels(labels) => {
+                    // Declarations of units and currencies may stand together.
+                    self.start_line(labels.node.span.start, 0, !follows_labels);
+                    after_import = false;
+                    after_labels = true;
+                    continue;
                 }
                 Item::Record(record) => {
                     self.start_line(record.node.span.start, 0, true);

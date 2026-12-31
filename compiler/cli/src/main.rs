@@ -11,7 +11,7 @@ use std::process::ExitCode;
 
 use nexa::{
     GRAMMAR_VERSION, Options, PARSER_VERSION, Stage, VALUE_SCHEMA_VERSION, Value, ast, check,
-    diagnostic, execute, format, hir, parse, render,
+    diagnostic, execute_typed, format, hir, hir::Type, parse, render,
 };
 
 const HELP: &str = "\
@@ -223,7 +223,7 @@ fn run_one(arguments: &Arguments, path: &Path) -> u8 {
     let options = &arguments.options;
     let outcome = match arguments.command {
         Command::Format => return format_one(arguments, path, &name, &source),
-        Command::Run => execute(&source, options).map(Output::Value),
+        Command::Run => execute_typed(&source, options).map(|(v, ty)| Output::Value(v, ty)),
         Command::Check => analyze(&source, options),
         Command::Parse => parse(&source, options).map(|m| Output::Tree(m.to_json())),
     };
@@ -249,7 +249,7 @@ fn read(path: &Path) -> std::io::Result<Vec<u8>> {
 }
 
 enum Output {
-    Value(Value),
+    Value(Value, Type),
     Program(String),
     Tree(String),
 }
@@ -262,14 +262,16 @@ fn analyze(source: &[u8], options: &Options) -> Result<Output, Box<diagnostic::D
 impl Output {
     fn show(&self, json: bool, file: &str) -> String {
         match self {
-            Output::Value(value) if json => envelope(file, "completed", "result", &value.to_json()),
+            Output::Value(value, ty) if json => {
+                envelope(file, "completed", "result", &value.to_json(ty))
+            }
             Output::Program(program) if json => envelope(file, "checked", "hir", program),
             Output::Tree(tree) => envelope(file, "parsed", "ast", tree),
             Output::Program(_) => format!("{file}: no errors\n"),
-            Output::Value(value) => match value {
+            Output::Value(value, ty) => match value {
                 Value::Unit => String::new(),
                 Value::String(value) => format!("{value}\n"),
-                value => format!("{}\n", value.show(usize::MAX)),
+                value => format!("{}\n", value.show(ty, usize::MAX)),
             },
         }
     }

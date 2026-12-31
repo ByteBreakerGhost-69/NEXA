@@ -1,0 +1,5 @@
+module preview.bounds;
+
+fn main() -> F64 {
+  to_f64(Probability(1.0)) - to_f64(Probability(0.0))
+}

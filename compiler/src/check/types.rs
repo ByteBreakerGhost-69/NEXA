@@ -4,9 +4,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::{Result, resolution, type_error, unknown};
-use crate::ast::{Item, Module, Name, TypeName};
+use crate::ast::{Item, Module, Name, TypeArgument, TypeName};
 use crate::diagnostic::{Code, Diagnostic, ExceededLimit, Span, Stage, shorten};
 use crate::hir::{Case, Definition, Type};
+use crate::units::Units;
 
 /// The most values that one value of a record or enum may contain, and the most
 /// cases of an enum. Definitions can use each other, so a short program could
@@ -16,10 +17,27 @@ const MAX_TYPE_SIZE: u64 = 10_000;
 const MAX_TYPE_DEPTH: usize = 64;
 
 /// Types of the language that a module cannot define again.
-const STANDARD: [&str; 3] = ["Array", "Option", "Result"];
+const STANDARD: [&str; 8] = [
+    "Array",
+    "Option",
+    "Result",
+    "Quantity",
+    "Currency",
+    "Probability",
+    "Date",
+    "ExchangeRate",
+];
+
+/// What a name declared with `unit` or `currency` stands for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Label {
+    Unit,
+    Currency,
+}
 
 pub(super) struct Types<'a> {
     defined: HashMap<&'a str, Type>,
+    labels: HashMap<&'a str, Label>,
 }
 
 impl<'a> Types<'a> {
@@ -27,9 +45,24 @@ impl<'a> Types<'a> {
         let named = module.items.iter().filter_map(|i| match i {
             Item::Record(r) => Some((&*r.name.text, i)),
             Item::Enum(e) => Some((&*e.name.text, i)),
-            Item::Import(_) | Item::Function(_) => None,
+            Item::Import(_) | Item::Function(_) | Item::Labels(_) => None,
         });
+        let mut labels = HashMap::new();
+        for item in &module.items {
+            if let Item::Labels(l) = item {
+                let label = if l.currency {
+                    Label::Currency
+                } else {
+                    Label::Unit
+                };
+                for name in &l.names {
+                    not_standard(name)?;
+                    labels.insert(&*name.text, label);
+                }
+            }
+        }
         let mut builder = Builder {
+            labels: &labels,
             items: named.collect(),
             defined: HashMap::new(),
             open: Vec::new(),
@@ -38,20 +71,20 @@ impl<'a> Types<'a> {
             if let Item::Record(crate::ast::Record { name, .. })
             | Item::Enum(crate::ast::Enum { name, .. }) = item
             {
-                if STANDARD.contains(&&*name.text) {
-                    let message = format!("'{}' is a type of the language", name.text);
-                    return Err(resolution(Code::DuplicateDeclaration, message, name.span));
-                }
+                not_standard(name)?;
                 builder.named(name)?;
             }
         }
-        Ok(Types {
-            defined: builder.defined,
-        })
+        let defined = builder.defined;
+        Ok(Types { defined, labels })
     }
 
     pub fn get(&self, name: &str) -> Option<&Type> {
         self.defined.get(name)
+    }
+
+    pub fn label(&self, name: &str) -> Option<Label> {
+        self.labels.get(name).copied()
     }
 
     pub fn resolve(&self, t: &TypeName) -> Result<Type> {
@@ -59,27 +92,36 @@ impl<'a> Types<'a> {
             let defined = self.get(&name.text).cloned();
             defined.ok_or_else(|| unknown("type", name))
         };
-        resolve(t, &mut named)
+        resolve(t, &self.labels, &mut named)
     }
 
     pub fn in_source_order(&self, module: &Module) -> Vec<Type> {
         let names = module.items.iter().filter_map(|i| match i {
             Item::Record(r) => Some(&*r.name.text),
             Item::Enum(e) => Some(&*e.name.text),
-            Item::Import(_) | Item::Function(_) => None,
+            Item::Import(_) | Item::Function(_) | Item::Labels(_) => None,
         });
         names.map(|n| self.defined[n].clone()).collect()
     }
 }
 
-struct Builder<'a> {
+fn not_standard(name: &Name) -> Result<()> {
+    if STANDARD.contains(&&*name.text) {
+        let message = format!("'{}' is a type of the language", name.text);
+        return Err(resolution(Code::DuplicateDeclaration, message, name.span));
+    }
+    Ok(())
+}
+
+struct Builder<'a, 'l> {
+    labels: &'l HashMap<&'a str, Label>,
     items: HashMap<&'a str, &'a Item<'a>>,
     defined: HashMap<&'a str, Type>,
     /// Definitions being resolved, outermost first.
     open: Vec<&'a str>,
 }
 
-impl<'a> Builder<'a> {
+impl Builder<'_, '_> {
     fn named(&mut self, name: &Name) -> Result<Type> {
         if let Some(defined) = self.defined.get(&*name.text) {
             return Ok(defined.clone());
@@ -101,7 +143,7 @@ impl<'a> Builder<'a> {
                 distinct(r.fields.iter().map(|f| &f.name))?;
                 let mut values = Vec::with_capacity(r.fields.len());
                 for f in &r.fields {
-                    let ty = resolve(&f.type_name, &mut |n| self.named(n))?;
+                    let ty = resolve(&f.type_name, self.labels, &mut |n| self.named(n))?;
                     values.push((
                         a_value(ty, "A record", f.type_name.span)?,
                         f.name.text.to_string(),
@@ -117,7 +159,7 @@ impl<'a> Builder<'a> {
                 for case in &e.cases {
                     let mut values = Vec::with_capacity(case.types.len());
                     for t in &case.types {
-                        let ty = resolve(t, &mut |n| self.named(n))?;
+                        let ty = resolve(t, self.labels, &mut |n| self.named(n))?;
                         values.push((a_value(ty, "An enum", t.span)?, String::new()));
                     }
                     let name = case.name.text.to_string();
@@ -125,7 +167,7 @@ impl<'a> Builder<'a> {
                 }
                 (Type::Enum(self.definition(key, cases)), &e.name)
             }
-            Item::Import(_) | Item::Function(_) => unreachable!("not a type"),
+            _ => unreachable!("not a type"),
         };
         self.open.pop();
         if ty.size() > MAX_TYPE_SIZE {
@@ -177,8 +219,14 @@ pub(super) fn option_of(value: Type, span: Span) -> Result<Type> {
     Ok(Type::Option(Arc::new(a_value(value, "An Option", span)?)))
 }
 
+type Labels<'a> = HashMap<&'a str, Label>;
+
 /// Resolves a written type. `named` finds the types that a module defines.
-fn resolve(t: &TypeName, named: &mut dyn FnMut(&Name) -> Result<Type>) -> Result<Type> {
+fn resolve(
+    t: &TypeName,
+    labels: &Labels,
+    named: &mut dyn FnMut(&Name) -> Result<Type>,
+) -> Result<Type> {
     let name = &*t.name.text;
     let (example, wanted) = match name {
         "Bool" => return Ok(Type::Bool),
@@ -189,29 +237,95 @@ fn resolve(t: &TypeName, named: &mut dyn FnMut(&Name) -> Result<Type>) -> Result
         "Array" => ("one type, as in Array<F64>", 1),
         "Option" => ("one type, as in Option<F64>", 1),
         "Result" => ("two types, as in Result<F64, String>", 2),
-        _ => ("no types", 0),
+        "Quantity" => ("a number type and a unit, as in Quantity<F64, Meter>", 2),
+        "Currency" => ("one currency, as in Currency<USD>", 1),
+        "ExchangeRate" => ("two currencies, as in ExchangeRate<USD, IDR>", 2),
+        _ => ("nothing in '<' and '>'", 0),
     };
-    let ty = match wanted {
-        0 => Some(named(&t.name)?),
+    let ty = match (wanted, name) {
+        (0, "Probability") => Some(Type::Probability),
+        (0, "Date") => Some(Type::Date),
+        (0, _) => Some(named(&t.name)?),
         _ => None,
     };
-    if t.arguments.len() != wanted {
+    let wrong = |span| {
         let message = format!("{} takes {example}", shorten(name));
-        return Err(type_error(Code::TypeMismatch, message, t.span));
+        type_error(Code::TypeMismatch, message, span)
+    };
+    if t.arguments.len() != wanted {
+        return Err(wrong(t.span));
     }
     if let Some(ty) = ty {
         return Ok(ty);
     }
-    let first = resolve(&t.arguments[0], named)?;
-    let span = t.arguments[0].span;
+    // Every argument is a type, except the units and currencies handled below.
+    let mut ty = |i: usize| match &t.arguments[i] {
+        TypeArgument::Type(inner) => Ok((resolve(inner, labels, named)?, inner.span)),
+        other => Err(wrong(other.span())),
+    };
+    let currency = |i: usize| match &t.arguments[i] {
+        TypeArgument::Type(inner) if inner.arguments.is_empty() => {
+            match labels.get(&*inner.name.text) {
+                Some(Label::Currency) => Ok(Arc::<str>::from(&*inner.name.text)),
+                Some(Label::Unit) => Err(wrong(inner.span)),
+                None => Err(unknown("currency", &inner.name)),
+            }
+        }
+        other => Err(wrong(other.span())),
+    };
     match name {
-        "Array" => array_of(first, span),
-        "Option" => option_of(first, span),
-        _ => {
-            let second = resolve(&t.arguments[1], named)?;
-            let first = a_value(first, "A Result", span)?;
-            let second = a_value(second, "A Result", t.arguments[1].span)?;
+        "Array" => ty(0).and_then(|(ty, span)| array_of(ty, span)),
+        "Option" => ty(0).and_then(|(ty, span)| option_of(ty, span)),
+        "Result" => {
+            let (first, second) = (ty(0)?, ty(1)?);
+            let first = a_value(first.0, "A Result", first.1)?;
+            let second = a_value(second.0, "A Result", second.1)?;
             Ok(Type::Result(Arc::new((first, second))))
+        }
+        "Quantity" => {
+            let (number, span) = ty(0)?;
+            if !matches!(number, Type::I64 | Type::F64) {
+                return Err(wrong(span));
+            }
+            let units = units(&t.arguments[1], labels)?;
+            if units.is_empty() {
+                let message = format!("This unit cancels out, so the type is {number}");
+                return Err(type_error(Code::TypeMismatch, message, t.span));
+            }
+            Ok(Type::Quantity(Arc::new((number, units))))
+        }
+        "Currency" => Ok(Type::Currency(currency(0)?)),
+        _ => {
+            let (from, to) = (currency(0)?, currency(1)?);
+            if from == to {
+                return Err(wrong(t.span));
+            }
+            Ok(Type::ExchangeRate(Arc::new((from, to))))
+        }
+    }
+}
+
+fn units(argument: &TypeArgument, labels: &Labels) -> Result<Units> {
+    let not_a_unit = |span| {
+        let message = "A unit is a product of declared units, as in Meter / Second".to_string();
+        type_error(Code::TypeMismatch, message, span)
+    };
+    match argument {
+        TypeArgument::Number("1", _) => Ok(Units::default()),
+        TypeArgument::Number(_, span) => Err(not_a_unit(*span)),
+        TypeArgument::Type(t) if t.arguments.is_empty() => match labels.get(&*t.name.text) {
+            Some(Label::Unit) => Ok(Units::one(&t.name.text)),
+            Some(Label::Currency) => Err(not_a_unit(t.span)),
+            None => Err(unknown("unit", &t.name)),
+        },
+        TypeArgument::Type(t) => Err(not_a_unit(t.span)),
+        TypeArgument::Product(factors, span) => {
+            let mut product = Units::default();
+            for (operator, factor) in factors {
+                let combined = product.combine(&units(factor, labels)?, *operator == "/");
+                product = combined.ok_or_else(|| not_a_unit(*span))?;
+            }
+            Ok(product)
         }
     }
 }

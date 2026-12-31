@@ -33,7 +33,7 @@ pub const SHOWN_ELEMENTS: usize = 20;
 
 #[derive(Default)]
 pub struct Session {
-    /// Functions, records, and enums.
+    /// Functions, records, enums, units, and currencies.
     functions: Vec<Definition>,
     /// Declarations and the statements that change variables, in order. They are
     /// evaluated again for every input, which gives the same values, because programs
@@ -201,10 +201,16 @@ impl Session {
         if starts_with_word(code, "use") {
             return Err("error: imports are not available yet\n".into());
         }
-        if ["fn", "record", "enum"]
+        // `unit` and `currency` are ordinary names unless another name follows.
+        let declares = |word| {
+            let rest = code.strip_prefix(word).unwrap_or("");
+            let name = rest.trim_start();
+            name.len() < rest.len() && name.starts_with(char::is_alphabetic)
+        };
+        let defines = ["fn", "record", "enum"]
             .iter()
-            .any(|w| starts_with_word(code, w))
-        {
+            .any(|w| starts_with_word(code, w));
+        if defines || declares("unit") || declares("currency") {
             return self.define_functions("input", input);
         }
         self.run_statements(input, cancel)
@@ -254,8 +260,13 @@ impl Session {
             let (types, result) = (types.join(", "), &f.return_type);
             Reply::Note(format!("defined {}({types}) -> {result}", f.name))
         });
+        let labels = functions.iter().filter(|d| d.is_new);
+        let labels =
+            labels.filter(|d| ["unit ", "currency "].iter().any(|w| d.text.starts_with(w)));
         let types = program.types.iter().map(|t| t.to_string());
         let types = types.filter(|t| names.contains(t));
+        let types: Vec<_> = types.chain(labels.map(|d| d.name.clone())).collect();
+        let types = types.into_iter();
         let types = types.map(|t| Reply::Note(format!("defined {t}")));
         let replies = types.chain(replies).collect();
         self.functions = functions;
@@ -281,7 +292,7 @@ impl Session {
             let (value, of) = self.value(&variables, &parts.body, parts.has_value, cancel)?;
             let (changes, tail) = parts.tail;
             if parts.has_value && (changes.is_empty() || of != Type::Unit) {
-                let shown = value.show(SHOWN_ELEMENTS);
+                let shown = value.show(&of, SHOWN_ELEMENTS);
                 replies.push(Reply::Value(shown, of.to_string()));
             }
             if !changes.is_empty() {
@@ -311,8 +322,8 @@ impl Session {
     ) -> Answer {
         let mut replies = Vec::new();
         for name in names {
-            let (value, _) = self.value(variables, name, true, cancel)?;
-            let shown = value.show(SHOWN_ELEMENTS);
+            let (value, of) = self.value(variables, name, true, cancel)?;
+            let shown = value.show(&of, SHOWN_ELEMENTS);
             replies.push(Reply::Note(format!("{name} = {shown}")));
         }
         Ok(replies)
@@ -423,6 +434,18 @@ fn functions_of(items: &[Item], text: &str, mut from: usize) -> Result<Vec<Defin
             Item::Record(r) => (r.node, &r.name),
             Item::Enum(e) => (e.node, &e.name),
             Item::Import(_) => return Err("error: imports are not available yet\n".into()),
+            Item::Labels(l) => {
+                // One definition for each name, so that each can be replaced.
+                let word = if l.currency { "currency" } else { "unit" };
+                functions.extend(l.names.iter().map(|name| Definition {
+                    name: name.text.to_string(),
+                    text: format!("{word} {};", name.text),
+                    is_new: true,
+                    ..Definition::default()
+                }));
+                from = l.node.span.end;
+                continue;
+            }
         };
         let end = node.span.end;
         functions.push(Definition {
@@ -699,6 +722,28 @@ mod tests {
         let program = s.program().unwrap();
         let value = execute(program.as_bytes(), &Options::default());
         assert_eq!(value, Ok(Value::I64(7)), "{program}");
+    }
+
+    #[test]
+    fn units_and_currencies_can_be_declared() {
+        let s = &mut Session::default();
+        assert_eq!(
+            ask(s, "unit Meter, Second;"),
+            ["defined Meter", "defined Second"]
+        );
+        assert_eq!(ask(s, "currency USD;"), ["defined USD"]);
+        assert_eq!(
+            ask(s, "let v = Meter(6.0) / Second(2.0)"),
+            ["v = 3.0 Meter / Second"]
+        );
+        assert_eq!(
+            ask(s, "[USD(1.0), USD(2.5)]"),
+            ["[1.0 USD, 2.5 USD] Array<Currency<USD>>"]
+        );
+        assert_eq!(ask(s, "Date(2026, 12, 24)"), ["2026-12-24 Date"]);
+        assert_eq!(ask(s, "let unit = 2"), ["unit = 2"]);
+        assert_eq!(ask(s, "unit + 1"), ["3 I64"]);
+        assert!(fail(s, "v + Meter(1.0)").contains("NEXA-TYPE-0003"));
     }
 
     #[test]

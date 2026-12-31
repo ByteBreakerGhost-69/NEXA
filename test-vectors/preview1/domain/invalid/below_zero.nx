@@ -1,0 +1,5 @@
+module preview.below_zero;
+
+fn main() -> Probability {
+  Probability(-0.1)
+}

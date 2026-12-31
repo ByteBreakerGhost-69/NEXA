@@ -7,7 +7,11 @@
   "expected_diagnostic_code": "NEXA-TYPE-0004",
   "expected": {
     "message": "Incompatible currencies",
-    "artifact_emitted": false
+    "artifact_emitted": false,
+    "line": 3,
+    "column": 71,
+    "end_line": 3,
+    "end_column": 72
   },
   "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
 }

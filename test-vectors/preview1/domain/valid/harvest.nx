@@ -1,0 +1,15 @@
+module preview.harvest;
+
+unit Kilogram, Hectare;
+
+fn per_area(
+  harvest: Quantity<F64, Kilogram>,
+  area: Quantity<F64, Hectare>
+) -> Quantity<F64, Kilogram / Hectare> {
+  harvest / area
+}
+
+fn main() -> F64 {
+  let result = per_area(Kilogram(5200.0), Hectare(2.0));
+  result / (Kilogram(1.0) / Hectare(1.0))
+}

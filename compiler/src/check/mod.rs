@@ -13,8 +13,10 @@ use crate::hir::{
 use crate::last_use;
 
 mod cases;
+mod domain;
 mod types;
 
+use domain::Dimension;
 use types::{Types, array_of};
 
 type Result<T> = std::result::Result<T, Box<Diagnostic>>;
@@ -26,7 +28,7 @@ pub fn check(module: &Module) -> Result<Program> {
     for item in &module.items {
         match item {
             Item::Function(function) => declared.push(function),
-            Item::Record(_) | Item::Enum(_) => {}
+            Item::Record(_) | Item::Enum(_) | Item::Labels(_) => {}
             Item::Import(import) => {
                 let parts: Vec<_> = import.path.iter().map(|n| &*n.text).collect();
                 let path = parts.join(".");
@@ -78,11 +80,33 @@ fn mismatch(expected: &str, found: &Type, span: Span) -> Box<Diagnostic> {
 /// A mismatch between two whole types. Names the part that differs, unless the
 /// types differ as a whole (TYPE-011).
 fn type_mismatch(expected: &Type, found: &Type, span: Span) -> Box<Diagnostic> {
+    if let Some((a, b)) = different_dimensions(expected, found) {
+        let mut d = domain::incompatible(&a, &b, span);
+        d.message += &format!(" (expected {expected}, found {found})");
+        return d;
+    }
     let mut d = mismatch(&expected.to_string(), found, span);
     if let Some(reason) = difference(expected, found) {
         d.message += &format!("; {reason}");
     }
     d
+}
+
+/// The dimensions of two types that differ in nothing else.
+fn different_dimensions(expected: &Type, found: &Type) -> Option<(Dimension, Dimension)> {
+    match (expected, found) {
+        (Type::Array(a), Type::Array(b)) | (Type::Option(a), Type::Option(b)) => {
+            different_dimensions(a, b)
+        }
+        (Type::Quantity(a), Type::Quantity(b)) if a.0 == b.0 && a.1 != b.1 => {
+            Some((Dimension::Units(a.1.clone()), Dimension::Units(b.1.clone())))
+        }
+        (Type::Currency(a), Type::Currency(b)) if a != b => Some((
+            Dimension::Currency(a.clone()),
+            Dimension::Currency(b.clone()),
+        )),
+        _ => None,
+    }
 }
 
 /// Follows two types to the first part that differs.
@@ -358,6 +382,11 @@ impl<'a> Checker<'a> {
                 Part::Element(self.operand(index, &Type::I64)?)
             }
             ast::ExprKind::Member { name: field, .. } => {
+                if matches!(wanted, Type::ExchangeRate(_)) {
+                    let message = "The parts of an exchange rate cannot change; build a new one";
+                    let message = message.to_string();
+                    return Err(type_error(Code::ImmutableAssignment, message, field.span));
+                }
                 let (ty, position) = cases::field(&wanted, field, name.span)?;
                 wanted = ty;
                 Part::Field(position)
@@ -462,7 +491,10 @@ impl<'a> Checker<'a> {
                 _ => self.variable(name),
             },
             ast::ExprKind::Call(name, arguments) => self.call(e, name, arguments, wanted),
-            ast::ExprKind::Build(name, fields) => self.build(span, name, fields),
+            ast::ExprKind::Build(name, fields) => match &*name.text {
+                "ExchangeRate" => self.exchange_rate(e, fields),
+                _ => self.build(span, name, fields),
+            },
             ast::ExprKind::Member {
                 object,
                 name,
@@ -620,6 +652,9 @@ impl<'a> Checker<'a> {
             if self.types.get(&name.text).is_some() {
                 return Err(self.not_a_function(name));
             }
+            if let Some(label) = self.types.label(&name.text) {
+                return self.label(span, name, label, arguments);
+            }
             let mut builtins = Builtin::ALL.into_iter();
             return match builtins.find(|b| b.name() == name.text) {
                 Some(builtin) => self.builtin(span, builtin, arguments, wanted),
@@ -668,25 +703,39 @@ impl<'a> Checker<'a> {
             | Builtin::ToF64
             | Builtin::Present
             | Builtin::CountMissing => 1,
-            Builtin::Push | Builtin::Repeat | Builtin::FillMissing | Builtin::ValueOr => 2,
+            Builtin::Push
+            | Builtin::Repeat
+            | Builtin::FillMissing
+            | Builtin::ValueOr
+            | Builtin::Convert => 2,
+            Builtin::Probability => 1,
+            Builtin::Date => 3,
+            Builtin::ExchangeRate => {
+                let message = "An exchange rate is built with names, as in \
+                               ExchangeRate(from = USD(1.0), to = ...)";
+                return Err(type_error(Code::TypeMismatch, message.to_string(), span));
+            }
         };
         count(span, expected, arguments)?;
         let (ty, first) = match builtin {
             Builtin::Length => (Type::I64, self.array_operand(&arguments[0], None)?.0),
             Builtin::Sum => {
                 let (array, element) = self.array_operand(&arguments[0], None)?;
-                if !matches!(element, Type::I64 | Type::F64) {
-                    let span = array.node.span;
-                    return Err(match &element {
-                        Type::Option(value) if matches!(**value, Type::I64 | Type::F64) => {
-                            type_mismatch(&Type::Array(value.clone()), &array.ty, span)
-                        }
-                        _ => mismatch("an array of I64 or F64", &array.ty, span),
-                    });
+                let numeric = numeric(&array)?;
+                if numeric.optional {
+                    let complete = Numeric {
+                        optional: false,
+                        ..numeric
+                    };
+                    return Err(type_mismatch(&complete.ty(), &array.ty, array.node.span));
                 }
                 (element, array)
             }
-            Builtin::ToF64 => (Type::F64, self.operand(&arguments[0], &Type::I64)?),
+            Builtin::ToF64 => return self.plain_number(&arguments[0]),
+            Builtin::Probability => return self.probability(span, arguments),
+            Builtin::Date => return self.date(span, arguments),
+            Builtin::Convert => return self.convert(arguments),
+            Builtin::ExchangeRate => unreachable!("handled above"),
             Builtin::Present => {
                 let (array, value) = self.gaps_operand(&arguments[0])?;
                 (Type::Array(Arc::new(value)), array)
@@ -761,37 +810,41 @@ impl<'a> Checker<'a> {
         }
         let before = self.assignments;
         // `None` and `[]` on the right take their type from the left.
-        let wanted = match &right.kind {
-            ast::ExprKind::Array { elements, .. } => Numeric {
-                number: a.number.clone(),
-                optional: elements.iter().any(is_none),
-                array: true,
-            },
-            _ => Numeric {
-                number: a.number.clone(),
-                optional: true,
-                array: false,
-            },
+        let same = !matches!(operator, Arithmetic::Multiply | Arithmetic::Divide);
+        let (array, optional) = match &right.kind {
+            ast::ExprKind::Array { elements, .. } => (true, elements.iter().any(is_none)),
+            _ => (false, true),
         };
-        let literal = matches!(&right.kind, ast::ExprKind::Array { .. });
-        let wanted = (!literal || is_undetermined(right)).then(|| wanted.ty());
+        let wanted = Numeric {
+            number: a.number.clone(),
+            dimension: if same {
+                a.dimension.clone()
+            } else {
+                Dimension::none()
+            },
+            optional,
+            array,
+        };
+        let wanted = (!array || is_undetermined(right)).then(|| wanted.ty());
         let mut right = self.expression(right, wanted.as_ref())?;
-        let b = numeric(&right).ok().filter(|b| b.number == a.number);
-        let Some(b) = b else {
+        let b = numeric(&right)?;
+        let at = right.node.span;
+        if b.number != a.number {
             let number = &a.number;
-            let expected = match a.array || matches!(right.ty, Type::Array(_)) {
+            let expected = match a.array || b.array {
                 true => format!("{number} or Array<{number}>"),
                 false => number.to_string(),
             };
-            return Err(mismatch(&expected, &right.ty, right.node.span));
-        };
-        self.fetch_late(&mut left, before);
-        self.fetch_late(&mut right, self.assignments);
+            return Err(mismatch(&expected, &right.ty, at));
+        }
         let result = Numeric {
+            dimension: domain::combine(operator, &a.dimension, &b.dimension, at)?,
             number: a.number,
             optional: a.optional || b.optional,
             array: a.array || b.array,
         };
+        self.fetch_late(&mut left, before);
+        self.fetch_late(&mut right, self.assignments);
         Ok((result.ty(), ExprKind::Arithmetic(operator, left, right)))
     }
 
@@ -848,11 +901,12 @@ impl<'a> Checker<'a> {
         };
         let expected = match (comparison, &left.ty) {
             (Comparison::Equal | Comparison::NotEqual, Type::Unit) => Some("a comparable value"),
-            (Comparison::Equal | Comparison::NotEqual, _) | (_, Type::I64 | Type::F64) => None,
-            (_, Type::Option(value)) if matches!(**value, Type::I64 | Type::F64) => {
+            (Comparison::Equal | Comparison::NotEqual, _) => None,
+            (_, ty) if is_ordered(ty) => None,
+            (_, Type::Option(value)) if is_ordered(value) => {
                 return Err(type_mismatch(value, &left.ty, left.node.span));
             }
-            _ => Some("I64 or F64"),
+            _ => Some("a number or a date"),
         };
         if let Some(expected) = expected {
             return Err(mismatch(expected, &left.ty, left.node.span));
@@ -904,6 +958,7 @@ fn is_undetermined(e: &ast::Expr) -> bool {
 struct Numeric {
     /// `I64` or `F64`.
     number: Type,
+    dimension: Dimension,
     /// Values may be missing.
     optional: bool,
     array: bool,
@@ -911,7 +966,7 @@ struct Numeric {
 
 impl Numeric {
     fn ty(&self) -> Type {
-        let mut ty = self.number.clone();
+        let mut ty = self.dimension.apply(self.number.clone());
         if self.optional {
             ty = Type::Option(Arc::new(ty));
         }
@@ -927,19 +982,42 @@ fn numeric(operand: &Expr) -> Result<Numeric> {
         Type::Array(element) => (true, &**element),
         ty => (false, ty),
     };
-    let (optional, number) = match element {
+    let (optional, value) = match element {
         Type::Option(value) => (true, &**value),
         ty => (false, ty),
     };
-    if !matches!(number, Type::I64 | Type::F64) {
-        let expected = "I64, F64, or an array of them";
-        return Err(mismatch(expected, &operand.ty, operand.node.span));
-    }
+    let (number, dimension) = match value {
+        Type::I64 | Type::F64 => (value.clone(), Dimension::none()),
+        Type::Quantity(q) => (q.0.clone(), Dimension::Units(q.1.clone())),
+        Type::Currency(name) => (Type::F64, Dimension::Currency(name.clone())),
+        _ => {
+            let expected = "I64, F64, or an array of them";
+            let mut d = mismatch(expected, &operand.ty, operand.node.span);
+            if *value == Type::Probability {
+                d.message += "; 'to_f64' gives the number of a probability";
+            }
+            return Err(d);
+        }
+    };
     Ok(Numeric {
-        number: number.clone(),
+        number,
+        dimension,
         optional,
         array,
     })
+}
+
+/// Whether `<` and the other orderings apply.
+fn is_ordered(ty: &Type) -> bool {
+    matches!(
+        ty,
+        Type::I64
+            | Type::F64
+            | Type::Quantity(_)
+            | Type::Currency(_)
+            | Type::Probability
+            | Type::Date
+    )
 }
 
 fn literal(e: &ast::Expr) -> Result<(Type, ExprKind)> {

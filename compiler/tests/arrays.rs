@@ -23,7 +23,7 @@ fn gives(of: &str, cases: &[(&str, &str)]) {
         let value = outcome(&main_of(of, body)).unwrap_or_else(|d| panic!("{body}\n{d:?}"));
         let expected = format!("{{\"type\":\"{of}\",\"value\":{expected}}}");
         assert_eq!(
-            value.to_json().replace('"', ""),
+            value.to_json(&value.ty()).replace('"', ""),
             expected.replace('"', ""),
             "{body}"
         );
@@ -369,6 +369,8 @@ fn wrong_types_are_rejected() {
             ("let a: Array<I64, I64> = []; 0", "Array<I64, I64>"),
             ("let a: Array = []; 0", "Array"),
             ("let a: Array<Unit> = []; 0", "Unit"),
+            ("let a: Array<3> = []; 0", "3"),
+            ("let a: Array<F64 / F64> = []; 0", "F64 / F64"),
             ("[if true { }  else { }][0]", "if true { }  else { }"),
             ("1[0]", "{ |1"),
             ("[1][true]", "true"),

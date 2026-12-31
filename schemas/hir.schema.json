@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nexa.invalid/schemas/hir-0.3.schema.json",
+  "$id": "https://nexa.invalid/schemas/hir-0.4.schema.json",
   "title": "NEXA HIR, typed and resolved program",
   "type": "object",
   "additionalProperties": false,
@@ -868,7 +868,7 @@
                 "$ref": "#/$defs/expression"
               },
               "minItems": 1,
-              "maxItems": 2
+              "maxItems": 3
             }
           }
         },
@@ -1160,6 +1160,40 @@
                 }
               },
               "minItems": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "span",
+            "type",
+            "operands"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Tag"
+            },
+            "id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "type": {
+              "$ref": "#/$defs/type"
+            },
+            "operands": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expression"
+              },
+              "minItems": 1,
+              "maxItems": 1
             }
           }
         }

@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::ast::{
-    Arm, ArmBody, Block, Case, Enum, Expr, ExprKind, Function, Import, Item, Module, Name, Node,
-    Parameter, Pattern, Record, Statement, StatementKind, TypeName,
+    Arm, ArmBody, Block, Case, Enum, Expr, ExprKind, Function, Import, Item, Labels, Module, Name,
+    Node, Parameter, Pattern, Record, Statement, StatementKind, TypeArgument, TypeName,
 };
 use crate::diagnostic::{Code, Diagnostic, ExceededLimit, Location, Span, Stage, shorten};
 use crate::lex::{Kind, Lexer, Token};
@@ -72,13 +72,18 @@ fn exceeded(name: &'static str, configured: u64, span: Span) -> Box<Diagnostic> 
 fn reject_duplicate_names(module: &Module) -> Result<()> {
     let mut first = HashMap::new();
     for item in &module.items {
-        let (what, name) = match item {
-            Item::Function(f) => ("Function", &f.name),
-            Item::Record(r) => ("Record", &r.name),
-            Item::Enum(e) => ("Enum", &e.name),
+        let (what, names) = match item {
+            Item::Function(f) => ("Function", std::slice::from_ref(&f.name)),
+            Item::Record(r) => ("Record", std::slice::from_ref(&r.name)),
+            Item::Enum(e) => ("Enum", std::slice::from_ref(&e.name)),
+            Item::Labels(l) if l.currency => ("Currency", &l.names[..]),
+            Item::Labels(l) => ("Unit", &l.names[..]),
             Item::Import(_) => continue,
         };
-        if let Some(earlier) = first.insert(&name.text, name.span) {
+        for name in names {
+            let Some(earlier) = first.insert(&name.text, name.span) else {
+                continue;
+            };
             let message = format!("{what} '{}' is already declared", shorten(&name.text));
             let code = Code::DuplicateDeclaration;
             let mut d = Diagnostic::new(code, Stage::NameResolution, message, name.span);
@@ -312,9 +317,9 @@ impl<'a> Parser<'a> {
         let mut arguments = Vec::new();
         if self.accept("<")? {
             arguments = self.nested(|p| {
-                let mut arguments = vec![p.type_name()?];
+                let mut arguments = vec![p.type_argument()?];
                 while p.accept(",")? {
-                    arguments.push(p.type_name()?);
+                    arguments.push(p.type_argument()?);
                 }
                 Ok(arguments)
             })?;
@@ -329,6 +334,28 @@ impl<'a> Parser<'a> {
                 end: self.last_end,
             },
         })
+    }
+
+    fn type_argument(&mut self) -> Result<TypeArgument<'a>> {
+        let start = self.current.span.start;
+        let mut factors = vec![("*", self.type_factor()?)];
+        while self.at("*") || self.at("/") {
+            let operator = self.advance()?.text;
+            factors.push((operator, self.type_factor()?));
+        }
+        if factors.len() == 1 {
+            return Ok(factors.remove(0).1);
+        }
+        let end = self.last_end;
+        Ok(TypeArgument::Product(factors, Span { start, end }))
+    }
+
+    fn type_factor(&mut self) -> Result<TypeArgument<'a>> {
+        if self.current.kind == Kind::Integer {
+            let Token { text, span, .. } = self.advance()?;
+            return Ok(TypeArgument::Number(text, span));
+        }
+        self.type_name().map(TypeArgument::Type)
     }
 
     /// Takes the `>` after type arguments. The lexer reads `>=` as one symbol, as in
@@ -360,8 +387,10 @@ impl<'a> Parser<'a> {
                 Item::Record(self.record()?)
             } else if self.at("enum") {
                 Item::Enum(self.enumeration()?)
+            } else if self.at_word("unit") || self.at_word("currency") {
+                Item::Labels(self.labels()?)
             } else {
-                return self.fail("'fn', 'record', 'enum', or 'use'");
+                return self.fail("'fn', 'record', 'enum', 'unit', 'currency', or 'use'");
             });
         }
         Ok(Module {
@@ -382,6 +411,25 @@ impl<'a> Parser<'a> {
         self.take(";")?;
         let node = self.node(start)?;
         Ok(Import { node, path, alias })
+    }
+
+    /// Whether an ordinary name stands here that has a meaning only in this place.
+    fn at_word(&self, word: &str) -> bool {
+        self.current.kind == Kind::Identifier && self.current.text == word
+    }
+
+    fn labels(&mut self) -> Result<Labels<'a>> {
+        let Token { text, span, .. } = self.advance()?;
+        let mut names = vec![self.name()?];
+        while self.accept(",")? {
+            names.push(self.name()?);
+        }
+        self.take(";")?;
+        Ok(Labels {
+            node: self.node(span.start)?,
+            names,
+            currency: text == "currency",
+        })
     }
 
     fn record(&mut self) -> Result<Record<'a>> {

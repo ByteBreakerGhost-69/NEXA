@@ -124,14 +124,18 @@ A contract is part of the same function declaration, not a free-standing declara
 ### 4.5 Grammar v0.2 (Preview 1, M3)
 ADR-016 extends grammar v0.1 for M3. `design/M3_LANGUAGE_DESIGN.md` section 9 has the complete grammar; its parts become normative here as they are implemented. The compiler reads only v0.2. Every program that is valid in v0.1 keeps its meaning, except that the words below are no longer free.
 
-This part is implemented (M3 slices 1 and 2); names not defined here are those of section 4:
+This part is implemented (M3 slices 1 to 4); names not defined here are those of section 4:
 ```ebnf
-item            = import_decl | function_decl | record_decl | enum_decl ;
+item            = import_decl | function_decl | record_decl | enum_decl | unit_decl | currency_decl ;
+unit_decl       = "unit", identifier, { ",", identifier }, ";" ;
+currency_decl   = "currency", identifier, { ",", identifier }, ";" ;
 record_decl     = "record", identifier, "{", parameter, { ",", parameter }, [ "," ], "}" ;
 enum_decl       = "enum", identifier, "{", enum_case, { ",", enum_case }, [ "," ], "}" ;
 enum_case       = identifier, [ "(", type, { ",", type }, ")" ] ;
 type            = "Bool" | "I64" | "F64" | "String" | "Unit"
-                | identifier, [ "<", type, { ",", type }, ">" ] ;
+                | identifier, [ "<", type_argument, { ",", type_argument }, ">" ] ;
+type_argument   = argument_factor, { ( "*" | "/" ), argument_factor } ;
+argument_factor = type | integer_literal ;
 statement       = let_decl | var_decl | assignment | return_stmt | for_stmt | if_stmt
                 | block_stmt | expression_stmt ;
 var_decl        = "var", identifier, [ ":", type ], "=", expression, ";" ;
@@ -152,7 +156,7 @@ array_literal   = "[", [ expression, { ",", expression }, [ "," ] ], "]" ;
 ```
 `primary` also accepts `array_literal` and `match_expr`. Arguments with names are allowed only directly after an identifier. `Some`, `None`, `Ok`, and `Err` stand where an identifier may be called, read, or matched.
 
-- `var`, `record`, `enum`, `match`, `Some`, `None`, `Ok`, `Err`, `[`, `]`, `?`, `=>`, and `_` are new tokens. None can be used as a name.
+- `var`, `record`, `enum`, `match`, `Some`, `None`, `Ok`, `Err`, `[`, `]`, `?`, `=>`, and `_` are new tokens. None can be used as a name. `unit` and `currency` have a meaning only where an item of the module starts; elsewhere they are ordinary names.
 - After a type, `>=` is read as `>` followed by `=`.
 - An `if` without `else` is a statement. An `if` with `else` or a `match` that starts a statement needs no semicolon, but a following `-`, `[`, `.`, or `?` continues it as an expression, as in `if a { 1 } else { 2 } - 3`. A semicolon separates them.
 - The target of an assignment is a name, one element of a named array, or one field of a named record, without parentheses.
@@ -194,6 +198,7 @@ The formatter changes only the whitespace between tokens and at the end of comme
 
 - Lines end with LF, indentation is two spaces per block, and the file ends with one newline.
 - `module`, every `use`, every `fn`, every statement, and every tail expression starts a line. One blank line separates a function from whatever precedes it, and the module declaration from the first `use`.
+- Declarations of units and currencies may follow each other without a blank line.
 - Function and `for` bodies span several lines. A block with neither code nor comments is written `{}`.
 - An `if` expression stays on one line when both blocks hold at most a tail expression and it contains no other `if` and no comment. Otherwise each non-empty block spans several lines.
 - Binary operators, `->`, and `=` have a space on both sides; `,` and `:` have one after; unary `-`, `.`, `..`, and the inside of parentheses have none.

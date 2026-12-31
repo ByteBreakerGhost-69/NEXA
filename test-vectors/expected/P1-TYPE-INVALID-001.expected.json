@@ -7,7 +7,11 @@
   "expected_diagnostic_code": "NEXA-TYPE-0003",
   "expected": {
     "message": "Incompatible dimensions",
-    "artifact_emitted": false
+    "artifact_emitted": false,
+    "line": 3,
+    "column": 93,
+    "end_line": 3,
+    "end_column": 94
   },
   "oracle_note": "Specification oracle only. It does not claim a compiler or verifier has executed this vector."
 }

@@ -10,9 +10,10 @@ use std::sync::Arc;
 pub use crate::ast::Node;
 use crate::diagnostic::Span;
 use crate::json;
+use crate::units::Units;
 
 /// Version of `schemas/hir.schema.json` that [`Program::to_json`] follows.
-pub const SCHEMA_VERSION: &str = "0.3";
+pub const SCHEMA_VERSION: &str = "0.4";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Type {
@@ -28,7 +29,19 @@ pub enum Type {
     Result(Arc<(Type, Type)>),
     Record(Arc<Definition>),
     Enum(Arc<Definition>),
+    /// A number of type `I64` or `F64` with a unit.
+    Quantity(Arc<(Type, Units)>),
+    /// An amount of the named currency.
+    Currency(Arc<str>),
+    /// A number from 0 to 1.
+    Probability,
+    Date,
+    /// Converts amounts of the first currency to the second.
+    ExchangeRate(Arc<(Arc<str>, Arc<str>)>),
 }
+
+/// The names of the values in an [`Type::ExchangeRate`].
+pub(crate) const RATE_FIELDS: [&str; 4] = ["from", "to", "date", "source"];
 
 /// A record, which has one case with named fields, or an enum.
 #[derive(Clone, Debug)]
@@ -74,8 +87,28 @@ impl Type {
     pub(crate) fn is_shared(&self) -> bool {
         !matches!(
             self,
-            Type::Bool | Type::I64 | Type::F64 | Type::String | Type::Unit
+            Type::Bool
+                | Type::I64
+                | Type::F64
+                | Type::String
+                | Type::Unit
+                | Type::Quantity(_)
+                | Type::Currency(_)
+                | Type::Probability
+                | Type::Date
         )
+    }
+
+    /// The type that holds the values of this one while a program runs. Units and
+    /// currencies exist only for the checker.
+    pub(crate) fn stored(&self) -> Type {
+        match self {
+            Type::Quantity(quantity) => quantity.0.clone(),
+            Type::Currency(_) | Type::Probability => Type::F64,
+            Type::Date => Type::I64,
+            Type::Option(value) => Type::Option(Arc::new(value.stored())),
+            other => other.clone(),
+        }
     }
 
     /// The cases of an `Option`, `Result`, or enum.
@@ -94,6 +127,12 @@ impl Type {
             (Type::Option(value), 1) => vec![(**value).clone()],
             (Type::Result(types), 0) => vec![types.0.clone()],
             (Type::Result(types), 1) => vec![types.1.clone()],
+            (Type::ExchangeRate(pair), _) => vec![
+                Type::Currency(pair.0.clone()),
+                Type::Currency(pair.1.clone()),
+                Type::Date,
+                Type::String,
+            ],
             (Type::Record(definition) | Type::Enum(definition), _) => {
                 let values = definition.cases[case as usize].values.iter();
                 values.map(|v| v.0.clone()).collect()
@@ -109,6 +148,7 @@ impl Type {
             Type::Option(value) => value.size().saturating_add(1),
             Type::Result(types) => types.0.size().max(types.1.size()).saturating_add(1),
             Type::Record(definition) | Type::Enum(definition) => definition.size,
+            Type::ExchangeRate(_) => 5,
             _ => 1,
         }
     }
@@ -126,6 +166,11 @@ impl fmt::Display for Type {
             Type::Option(value) => write!(f, "Option<{value}>"),
             Type::Result(types) => write!(f, "Result<{}, {}>", types.0, types.1),
             Type::Record(definition) | Type::Enum(definition) => f.write_str(&definition.name),
+            Type::Quantity(quantity) => write!(f, "Quantity<{}, {}>", quantity.0, quantity.1),
+            Type::Currency(name) => write!(f, "Currency<{name}>"),
+            Type::Probability => f.write_str("Probability"),
+            Type::Date => f.write_str("Date"),
+            Type::ExchangeRate(pair) => write!(f, "ExchangeRate<{}, {}>", pair.0, pair.1),
         }
     }
 }
@@ -254,6 +299,8 @@ pub enum ExprKind {
         values: Vec<Expr>,
     },
     Field(Box<Expr>, u32),
+    /// Gives a value another type that is stored in the same way, such as a unit.
+    Tag(Box<Expr>),
     /// Takes the value of `Some` or `Ok`. For the other case, returns from the
     /// function, whose return type is given.
     Try(Box<Expr>, Type),
@@ -293,10 +340,16 @@ pub enum Builtin {
     CountMissing,
     FillMissing,
     ValueOr,
+    /// Checks that a number lies between 0 and 1.
+    Probability,
+    Date,
+    /// Checks the values of an exchange rate that has been built.
+    ExchangeRate,
+    Convert,
 }
 
 impl Builtin {
-    pub const ALL: [Builtin; 9] = [
+    pub const ALL: [Builtin; 13] = [
         Builtin::Length,
         Builtin::Push,
         Builtin::Repeat,
@@ -306,6 +359,10 @@ impl Builtin {
         Builtin::CountMissing,
         Builtin::FillMissing,
         Builtin::ValueOr,
+        Builtin::Probability,
+        Builtin::Date,
+        Builtin::ExchangeRate,
+        Builtin::Convert,
     ];
 
     pub fn name(self) -> &'static str {
@@ -319,6 +376,10 @@ impl Builtin {
             Builtin::CountMissing => "count_missing",
             Builtin::FillMissing => "fill_missing",
             Builtin::ValueOr => "value_or",
+            Builtin::Probability => "Probability",
+            Builtin::Date => "Date",
+            Builtin::ExchangeRate => "ExchangeRate",
+            Builtin::Convert => "convert",
         }
     }
 }
@@ -630,6 +691,7 @@ fn expression(out: &mut String, e: &Expr) {
             out.push(']');
         }
         ExprKind::Try(operand, _) => operation(out, "Try", e, &[operand]),
+        ExprKind::Tag(operand) => operation(out, "Tag", e, &[operand]),
         ExprKind::Match(value, arms) => {
             open_expression(out, "Match", e);
             out.push_str(",\"value\":");

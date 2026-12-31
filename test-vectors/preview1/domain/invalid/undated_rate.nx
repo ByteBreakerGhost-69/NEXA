@@ -1,0 +1,8 @@
+module preview.undated_rate;
+
+currency USD, IDR;
+
+fn main() -> Currency<IDR> {
+  let rate = ExchangeRate(from = USD(1.0), to = IDR(2.0), source = "x");
+  convert(USD(1.0), rate)
+}

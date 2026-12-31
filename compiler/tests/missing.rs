@@ -20,7 +20,7 @@ fn gives(of: &str, cases: &[(&str, &str)]) {
         let source = main_of(of, body);
         let value = execute(source.as_bytes(), &Options::default());
         let value = value.unwrap_or_else(|d| panic!("{body}\n{d:?}"));
-        assert_eq!(value.show(1000), *expected, "{body}");
+        assert_eq!(value.show(&value.ty(), 1000), *expected, "{body}");
         assert_eq!(value.ty().to_string(), of, "{body}");
     }
 }

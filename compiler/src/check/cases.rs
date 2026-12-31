@@ -6,12 +6,18 @@ use super::types::{distinct, option_of};
 use super::{Checker, Result, count, mismatch, result, same, type_error, unknown};
 use crate::ast::{self, Name};
 use crate::diagnostic::{Code, Diagnostic, Span, shorten};
-use crate::hir::{Arm, Block, Expr, ExprKind, Type};
+use crate::hir::{Arm, Block, Expr, ExprKind, RATE_FIELDS, Type};
 
 /// The type and position of a record's field. `at` is the place of the record.
 pub(super) fn field(record: &Type, name: &Name, at: Span) -> Result<(Type, u32)> {
     let Type::Record(definition) = record else {
-        return Err(mismatch("a record", record, at));
+        let position = match record {
+            Type::ExchangeRate(_) => RATE_FIELDS.iter().position(|f| *f == name.text),
+            _ => return Err(mismatch("a record", record, at)),
+        };
+        let position = position.ok_or_else(|| unknown("field of ExchangeRate", name))?;
+        let ty = record.case_values(0).swap_remove(position);
+        return Ok((ty, position as u32));
     };
     let mut fields = definition.cases[0].values.iter().zip(0..);
     match fields.find(|((_, field), _)| *field == name.text) {

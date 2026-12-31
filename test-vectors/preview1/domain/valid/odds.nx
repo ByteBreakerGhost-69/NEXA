@@ -1,0 +1,8 @@
+module preview.probability;
+
+fn odds(p: Probability) -> F64 {
+  let x = to_f64(p);
+  x / (1.0 - x)
+}
+
+fn main() -> F64 { odds(Probability(0.75)) }

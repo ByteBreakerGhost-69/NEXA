@@ -84,6 +84,15 @@ Missing values, M3 slice 3:
 - An `Option<T>` is never accepted where `T` is required, nor `T` where `Option<T>` is. `sum` and `<` therefore reject values that may be missing.
 - When two types differ only inside, the message names the part that differs and, for a missing value, what to do (TYPE-011).
 
+Units, currencies, dates, and probabilities, M3 slice 4:
+- `unit` and `currency` declare names, which share the names of functions, records, and enums. `Quantity<N, U>` is a number of type `N` (`I64` or `F64`) with the unit `U`, a product of declared units as in `Kilogram * Meter / Second / Second` or `1 / Second`. The order of the factors does not matter. A unit has at most 32 different names with exponents up to 100.
+- `Meter(x)` gives a plain number its unit, and `USD(x)` makes an `F64` an amount of type `Currency<USD>`.
+- `+`, `-`, `%`, and comparisons need the same unit on both sides; otherwise `NEXA-TYPE-0003`. `*` and `/` combine units, and a unit that cancels out leaves a plain number.
+- An amount can be multiplied or divided by a plain number, and two amounts of one currency divide to a plain number. Anything else that mixes currencies, or an amount with a plain number or a unit, is `NEXA-TYPE-0004`.
+- `ExchangeRate<A, B>` needs two different currencies. Its parts `from`, `to`, `date`, and `source` can be read but not changed. `convert` accepts amounts of `A` only and gives `B`.
+- `Probability` and `Date` have no arithmetic. `to_f64` also takes a `Probability`, and an `I64` quantity, which keeps its unit.
+- NEXA knows no relation between units, such as 1000 meters in a kilometer. A program states it as a factor.
+
 The definitions of all types are resolved first, then all function signatures, and then the function bodies in source order.
 
 ## 5. Unit and currency distinction
