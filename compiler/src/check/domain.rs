@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::types::Label;
-use super::{Checker, Result, count, mismatch, require, type_error, type_mismatch};
+use super::{Checker, Result, count, mismatch, require, type_error};
 use crate::ast::{self, Name};
 use crate::date;
 use crate::diagnostic::{Code, Diagnostic, Span, shorten};
@@ -255,22 +255,5 @@ impl<'a> Checker<'a> {
             ty,
             ExprKind::Builtin(Builtin::Convert, vec![*amount, *rate]),
         ))
-    }
-
-    /// `to_f64(value)`
-    pub(super) fn plain_number(&mut self, argument: &'a ast::Expr) -> Result<(Type, ExprKind)> {
-        let value = self.expression(argument, None)?;
-        let ty = match &value.ty {
-            Type::I64 => Type::F64,
-            Type::Probability => return Ok((Type::F64, ExprKind::Tag(value))),
-            Type::Quantity(q) if q.0 == Type::I64 => {
-                Type::Quantity(Arc::new((Type::F64, q.1.clone())))
-            }
-            Type::Option(inner) if **inner == Type::I64 => {
-                return Err(type_mismatch(inner, &value.ty, value.node.span));
-            }
-            found => return Err(mismatch("I64 or a Probability", found, value.node.span)),
-        };
-        Ok((ty, ExprKind::Builtin(Builtin::ToF64, vec![*value])))
     }
 }

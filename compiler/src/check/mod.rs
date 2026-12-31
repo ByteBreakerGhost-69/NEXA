@@ -8,12 +8,13 @@ use crate::ast::{self, Item, Module, Name};
 use crate::diagnostic::{Code, Diagnostic, Span, Stage, shorten};
 use crate::hir::{
     Arithmetic, Block, Builtin, Comparison, Expr, ExprKind, Function, FunctionId, Local, LocalId,
-    Logic, Part, Program, Read, Statement, StatementKind, Type,
+    Logic, NumericMode, Part, Program, Read, Statement, StatementKind, Type,
 };
 use crate::last_use;
 
 mod cases;
 mod domain;
+mod numeric;
 mod shapes;
 mod types;
 
@@ -56,6 +57,7 @@ pub fn check(module: &Module) -> Result<Program> {
     let path: Vec<_> = module.path.iter().map(|n| &*n.text).collect();
     Ok(Program {
         module: path.join("."),
+        numeric_mode: NumericMode::Strict,
         types: types.in_source_order(module),
         functions,
     })
@@ -789,6 +791,17 @@ impl<'a> Checker<'a> {
             | Builtin::Present
             | Builtin::RowCount
             | Builtin::ColumnCount
+            | Builtin::Abs
+            | Builtin::Sqrt
+            | Builtin::Exp
+            | Builtin::Log
+            | Builtin::Floor
+            | Builtin::Ceiling
+            | Builtin::Round
+            | Builtin::ToI64
+            | Builtin::IsNan
+            | Builtin::Transpose
+            | Builtin::Inverse
             | Builtin::CountMissing => 1,
             Builtin::Push
             | Builtin::Repeat
@@ -796,6 +809,8 @@ impl<'a> Checker<'a> {
             | Builtin::ValueOr
             | Builtin::Convert
             | Builtin::Column
+            | Builtin::Power
+            | Builtin::LeastSquares
             | Builtin::Multiply => 2,
             Builtin::Probability => 1,
             Builtin::Date => 3,
@@ -824,7 +839,20 @@ impl<'a> Checker<'a> {
                 }
                 (element, array)
             }
-            Builtin::ToF64 => return self.plain_number(&arguments[0]),
+            Builtin::ToF64
+            | Builtin::Abs
+            | Builtin::Sqrt
+            | Builtin::Exp
+            | Builtin::Log
+            | Builtin::Power
+            | Builtin::Floor
+            | Builtin::Ceiling
+            | Builtin::Round
+            | Builtin::ToI64
+            | Builtin::IsNan => return self.number_function(builtin, arguments),
+            Builtin::Transpose | Builtin::LeastSquares | Builtin::Inverse => {
+                return self.linear_function(builtin, arguments);
+            }
             Builtin::Probability => return self.probability(span, arguments),
             Builtin::Date => return self.date(span, arguments),
             Builtin::Convert => return self.convert(arguments),

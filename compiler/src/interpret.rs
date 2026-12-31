@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use crate::array::{self, Array, Failure, Memory, Number, Operand};
 use crate::date;
 use crate::diagnostic::{Code, Diagnostic, ExceededLimit, Location, Span, Stage};
+use crate::elementary;
 use crate::hir::{
     Arithmetic, Arm, Block, Builtin, Comparison, Expr, ExprKind, Function, FunctionId, LocalId,
     Logic, Part, Program, Read, Statement, StatementKind, Type,
@@ -491,6 +492,11 @@ impl Interpreter<'_> {
                 );
                 error(Code::ShapeMismatch, &message, span)
             }
+            Failure::Range(index, reason) => error(
+                Code::ValueOutOfRange,
+                &format!("{reason}{}", at(index)),
+                span,
+            ),
             Failure::Memory => exceeded("max_data_bytes", self.limits.max_data_bytes, span),
         }
     }
@@ -670,7 +676,11 @@ impl Interpreter<'_> {
             Builtin::ColumnCount => Ok(Value::I64(as_matrix(&next()).columns as i64)),
             Builtin::Multiply => {
                 let (a, b) = (next(), next());
-                let (a, b) = (as_matrix(&a), as_matrix(&b));
+                let (b, is_array) = match b {
+                    Value::Array(values) => (Matrix::single(values), true),
+                    b => (as_matrix(&b).clone(), false),
+                };
+                let a = as_matrix(&a);
                 if a.columns != b.rows {
                     let message = format!(
                         "Cannot multiply: the first matrix has {} columns, the second {} rows",
@@ -681,20 +691,164 @@ impl Interpreter<'_> {
                 let work = [a.rows, a.columns.max(1), b.columns].map(|n| n as u64);
                 let work = work.into_iter().fold(1, u64::saturating_mul);
                 self.count(work, span)?;
-                let product = a.multiply(b, self.memory);
+                let product = a.multiply(&b, self.memory);
                 let product = product.map_err(|f| self.failed(f, span))?;
-                Ok(Value::Matrix(Box::new(product)))
+                Ok(match is_array {
+                    true => Value::Array(product.values),
+                    false => Value::Matrix(Box::new(product)),
+                })
             }
-            Builtin::ToF64 => {
-                let value = as_i64(next());
-                let converted = value as f64;
+            Builtin::Power => {
+                let (base, exponent) = (next(), next());
+                let Value::F64(exponent) = exponent else {
+                    unreachable!("the checker requires F64, not {exponent:?}")
+                };
+                self.map_numbers(e, base, |x| Ok(elementary::power(x, exponent)))
+            }
+            Builtin::Sqrt => self.map_numbers(e, next(), |x: f64| Ok(x.sqrt())),
+            Builtin::Exp => self.map_numbers(e, next(), |x| Ok(elementary::exp(x))),
+            Builtin::Log => self.map_numbers(e, next(), |x| Ok(elementary::log(x))),
+            Builtin::Floor => self.map_numbers(e, next(), |x: f64| Ok(x.floor())),
+            Builtin::Ceiling => self.map_numbers(e, next(), |x: f64| Ok(x.ceil())),
+            Builtin::Round => self.map_numbers(e, next(), |x: f64| Ok(x.round_ties_even())),
+            Builtin::Abs => {
+                let value = next();
+                match Operand::new(value.clone()) {
+                    Operand::Number(Value::I64(_)) => self.map_numbers(e, value, i64_abs),
+                    Operand::Array(a) if a.holds_i64() => self.map_numbers(e, value, i64_abs),
+                    _ => self.map_numbers(e, value, |x: f64| Ok(x.abs())),
+                }
+            }
+            Builtin::ToF64 => self.convert_numbers(e, next(), |x: i64| {
+                let converted = x as f64;
                 // I128 holds every value that the rounding can give.
-                if converted as i128 != i128::from(value) {
-                    let message = format!("F64 cannot hold {value} exactly");
-                    return Err(error(Code::ValueOutOfRange, &message, span));
+                if converted as i128 != i128::from(x) {
+                    return Err(Failure::Range(None, format!("F64 cannot hold {x} exactly")));
                 }
                 Ok(Value::F64(converted))
+            }),
+            Builtin::ToI64 => self.convert_numbers(e, next(), |x: f64| {
+                // 2^63 is the first number above the range.
+                let fits = (-9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0).contains(&x);
+                if !fits || x.trunc() != x {
+                    let reason = format!("{x:?} is not a whole number that fits I64");
+                    return Err(Failure::Range(None, reason));
+                }
+                Ok(Value::I64(x as i64))
+            }),
+            Builtin::IsNan => match next() {
+                Value::F64(x) => Ok(Value::Bool(x.is_nan())),
+                other => unreachable!("the checker requires F64, not {other:?}"),
+            },
+            Builtin::Transpose => {
+                let matrix = next();
+                let matrix = as_matrix(&matrix);
+                self.count(matrix.values.len() as u64, span)?;
+                let result = matrix.transpose(self.memory);
+                let result = result.map_err(|f| self.failed(f, span))?;
+                Ok(Value::Matrix(Box::new(result)))
             }
+            Builtin::LeastSquares => {
+                let (x, y) = (next(), as_array(next()));
+                let x = as_matrix(&x);
+                if x.rows != y.len() {
+                    let message = format!(
+                        "The matrix has {} rows, and the array has the length {}",
+                        x.rows,
+                        y.len()
+                    );
+                    return Err(error(Code::ShapeMismatch, &message, span));
+                }
+                let solution = self.solve(x, &Matrix::single(y), span)?;
+                self.optional(e, solution.map(|m| Value::Array(m.values)))
+            }
+            Builtin::Inverse => {
+                let matrix = next();
+                let matrix = as_matrix(&matrix);
+                if matrix.rows != matrix.columns {
+                    let message = format!(
+                        "Only a square matrix has an inverse, not one of size {} x {}",
+                        matrix.rows, matrix.columns
+                    );
+                    return Err(error(Code::ShapeMismatch, &message, span));
+                }
+                self.count((matrix.rows * matrix.rows) as u64, span)?;
+                let identity = Matrix::identity(matrix.rows, self.memory);
+                let identity = identity.map_err(|f| self.failed(f, span))?;
+                let solution = self.solve(matrix, &identity, span)?;
+                self.optional(e, solution.map(|m| Value::Matrix(Box::new(m))))
+            }
+        }
+    }
+
+    fn optional(&self, e: &Expr, value: Option<Value>) -> Evaluation<Value> {
+        let case = u32::from(value.is_some());
+        self.composite(&e.ty, case, value.into_iter().collect(), e.node.span)
+    }
+
+    fn solve(&mut self, a: &Matrix, b: &Matrix, span: Span) -> Evaluation<Option<Matrix>> {
+        // Each column of `a` changes all others, and then each column of `b`.
+        let work = [a.rows.max(1), a.columns, a.columns + b.columns].map(|n| n as u64);
+        self.count(work.into_iter().fold(2, u64::saturating_mul), span)?;
+        let solution = a.solve(b, self.memory);
+        solution.map_err(|f| self.failed(f, span))
+    }
+
+    /// Applies a function to a number, or to each number of an array or matrix. What
+    /// is missing stays missing.
+    fn map_numbers<T: Number + Into<Value>>(
+        &mut self,
+        e: &Expr,
+        value: Value,
+        function: impl Fn(T) -> Result<T, Failure>,
+    ) -> Evaluation<Value> {
+        let (span, memory) = (e.node.span, self.memory);
+        if let Value::Matrix(mut matrix) = value {
+            self.count(matrix.values.len() as u64, span)?;
+            let values = array::map(matrix.values, memory, function);
+            matrix.values = as_array(values.map_err(|f| self.failed(f, span))?);
+            return Ok(Value::Matrix(matrix));
+        }
+        let is_option = matches!(value, Value::Composite(_));
+        let result = match Operand::new(value) {
+            Operand::Array(array) => {
+                self.count(array.len() as u64, span)?;
+                array::map(array, memory, function)
+            }
+            Operand::Missing => return self.optional(e, None),
+            Operand::Number(number) => function(T::single(&number)).map(Into::into),
+        };
+        let result = result.map_err(|f| self.failed(f, span))?;
+        match is_option {
+            true => self.optional(e, Some(result)),
+            false => Ok(result),
+        }
+    }
+
+    /// Like [`Self::map_numbers`], for a function whose result has another type.
+    fn convert_numbers<T: Number>(
+        &mut self,
+        e: &Expr,
+        value: Value,
+        function: impl Fn(T) -> Result<Value, Failure>,
+    ) -> Evaluation<Value> {
+        let (span, memory) = (e.node.span, self.memory);
+        let is_option = matches!(value, Value::Composite(_));
+        let result = match Operand::new(value) {
+            Operand::Array(array) => {
+                self.count(array.len() as u64, span)?;
+                let Type::Array(element, _) = &e.ty else {
+                    unreachable!("the result is an array")
+                };
+                array::convert(&array, element, memory, function)
+            }
+            Operand::Missing => return self.optional(e, None),
+            Operand::Number(number) => function(T::single(&number)),
+        };
+        let result = result.map_err(|f| self.failed(f, span))?;
+        match is_option {
+            true => self.optional(e, Some(result)),
+            false => Ok(result),
         }
     }
 
@@ -978,6 +1132,10 @@ fn as_array(value: Value) -> Array {
         Value::Array(array) => array,
         value => unreachable!("the checker requires an array, not {value:?}"),
     }
+}
+
+fn i64_abs(x: i64) -> Result<i64, Failure> {
+    x.checked_abs().ok_or(Failure::Overflow(None))
 }
 
 /// The factor and the source of an exchange rate, if its amounts make sense.

@@ -13,7 +13,7 @@ use crate::json;
 use crate::units::Units;
 
 /// Version of `schemas/hir.schema.json` that [`Program::to_json`] follows.
-pub const SCHEMA_VERSION: &str = "0.5";
+pub const SCHEMA_VERSION: &str = "0.6";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Type {
@@ -254,9 +254,26 @@ pub struct FunctionId(pub u32);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LocalId(pub u32);
 
+/// Which changes to arithmetic an implementation may make (PRD 13).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NumericMode {
+    /// None: operations are not reordered, fused, or approximated.
+    Strict,
+}
+
+impl NumericMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            NumericMode::Strict => "strict",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Program {
     pub module: String,
+    /// Every later form of the program must keep this mode (NUM-002).
+    pub numeric_mode: NumericMode,
     /// The records and enums, in source order.
     pub types: Vec<Type>,
     /// In source order.
@@ -428,10 +445,23 @@ pub enum Builtin {
     RowCount,
     ColumnCount,
     Multiply,
+    Abs,
+    Sqrt,
+    Exp,
+    Log,
+    Power,
+    Floor,
+    Ceiling,
+    Round,
+    ToI64,
+    IsNan,
+    Transpose,
+    LeastSquares,
+    Inverse,
 }
 
 impl Builtin {
-    pub const ALL: [Builtin; 18] = [
+    pub const ALL: [Builtin; 31] = [
         Builtin::Length,
         Builtin::Push,
         Builtin::Repeat,
@@ -450,6 +480,19 @@ impl Builtin {
         Builtin::RowCount,
         Builtin::ColumnCount,
         Builtin::Multiply,
+        Builtin::Abs,
+        Builtin::Sqrt,
+        Builtin::Exp,
+        Builtin::Log,
+        Builtin::Power,
+        Builtin::Floor,
+        Builtin::Ceiling,
+        Builtin::Round,
+        Builtin::ToI64,
+        Builtin::IsNan,
+        Builtin::Transpose,
+        Builtin::LeastSquares,
+        Builtin::Inverse,
     ];
 
     pub fn name(self) -> &'static str {
@@ -472,6 +515,19 @@ impl Builtin {
             Builtin::RowCount => "row_count",
             Builtin::ColumnCount => "column_count",
             Builtin::Multiply => "multiply",
+            Builtin::Abs => "abs",
+            Builtin::Sqrt => "sqrt",
+            Builtin::Exp => "exp",
+            Builtin::Log => "log",
+            Builtin::Power => "power",
+            Builtin::Floor => "floor",
+            Builtin::Ceiling => "ceiling",
+            Builtin::Round => "round",
+            Builtin::ToI64 => "to_i64",
+            Builtin::IsNan => "is_nan",
+            Builtin::Transpose => "transpose",
+            Builtin::LeastSquares => "least_squares",
+            Builtin::Inverse => "inverse",
         }
     }
 }
@@ -509,6 +565,8 @@ impl Program {
     pub fn to_json(&self) -> String {
         let mut out = String::from("{\"level\":\"HIR\",\"module\":");
         json::string(&mut out, &self.module);
+        let mode = self.numeric_mode.as_str();
+        json::push(&mut out, format_args!(",\"numeric_mode\":\"{mode}\""));
         out.push_str(",\"types\":");
         json::array(&mut out, &self.types, definition);
         out.push_str(",\"functions\":");

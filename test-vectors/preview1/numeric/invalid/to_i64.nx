@@ -1,0 +1,5 @@
+module preview.to_i64;
+
+fn main() -> I64 {
+  to_i64(2.5)
+}

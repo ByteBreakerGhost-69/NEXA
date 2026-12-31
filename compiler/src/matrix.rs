@@ -1,6 +1,7 @@
 //! Matrices of `F64`, stored column by column in one array (ADR-008).
 
 use crate::array::{Array, Failure, Memory, Number};
+use crate::linear::Factors;
 use crate::value::Value;
 
 /// A matrix value. Its columns are slices of `values`.
@@ -74,6 +75,73 @@ impl Matrix {
             rows,
             columns,
         })
+    }
+
+    pub(crate) fn transpose(&self, memory: &Memory) -> Result<Matrix> {
+        let cells = f64::slice(&self.values);
+        let values = Array::numbers(cells.len(), memory, |values| {
+            for i in 0..self.rows {
+                values.extend((0..self.columns).map(|j| cells[self.position(i, j)]));
+            }
+        })?;
+        Ok(Matrix {
+            values,
+            rows: self.columns,
+            columns: self.rows,
+        })
+    }
+
+    /// Solves a least-squares problem for each column of `right`. Gives nothing if the
+    /// columns of the matrix depend on each other. Numbers that are not finite make
+    /// every coefficient NaN.
+    pub(crate) fn solve(&self, right: &Matrix, memory: &Memory) -> Result<Option<Matrix>> {
+        let (a, b) = (f64::slice(&self.values), f64::slice(&right.values));
+        let (rows, columns) = (self.columns, right.columns);
+        let length = rows.checked_mul(columns).ok_or(Failure::Memory)?;
+        let shape = |values| Matrix {
+            values,
+            rows,
+            columns,
+        };
+        if !a.iter().chain(b).all(|x| x.is_finite()) {
+            let values = Array::numbers(length, memory, |v| v.resize(length, f64::NAN))?;
+            return Ok(Some(shape(values)));
+        }
+        // The factorization works on a copy, which counts while it exists.
+        let copy = Array::numbers(a.len(), memory, |v| v.extend_from_slice(a))?;
+        let Ok(factors) = Factors::new(f64::slice(&copy), self.rows, self.columns) else {
+            return Ok(None);
+        };
+        let values = Array::numbers(length, memory, |values| {
+            for j in 0..right.columns {
+                let column = &b[j * right.rows..(j + 1) * right.rows];
+                values.extend(factors.solve(column));
+            }
+        })?;
+        Ok(Some(shape(values)))
+    }
+
+    /// The square matrix with ones on the diagonal.
+    pub(crate) fn identity(size: usize, memory: &Memory) -> Result<Matrix> {
+        let length = size.checked_mul(size).ok_or(Failure::Memory)?;
+        let values = Array::numbers(length, memory, |values| {
+            values.resize(length, 0.0);
+            values.iter_mut().step_by(size + 1).for_each(|x| *x = 1.0);
+        })?;
+        Ok(Matrix {
+            values,
+            rows: size,
+            columns: size,
+        })
+    }
+
+    /// A matrix with the array as its only column.
+    pub(crate) fn single(values: Array) -> Matrix {
+        Matrix {
+            rows: values.len(),
+            columns: 1,
+            values,
+        }
     }
 
     pub(crate) fn equals(&self, other: &Matrix, budget: &mut u64) -> Option<bool> {

@@ -120,6 +120,25 @@ A matrix counts toward `max_data_bytes` as the array of its values. Work counts 
 
 A place whose type states a size, such as a parameter of type `Array<F64, 3>`, checks a value whose size the checker did not know. A different size is `NEXA-SHAPE-0001` at the value.
 
+### 3.8 Numeric functions (Preview 1, M4)
+`strict` is still the only numeric mode. It is part of the typed program and of every output of the `nexa` command, and a program without it does not run (NUM-002).
+
+| Function | Result |
+|---|---|
+| `abs(x)` | The size of a number; `NEXA-ARITH-0001` for the smallest `I64` |
+| `round(x)`, `floor(x)`, `ceiling(x)` | A whole `F64`. `round` gives the nearest one and, for a tie, the even one |
+| `sqrt(x)`, `exp(x)`, `log(x)`, `power(x, y)` | As usual. Outside their range they give NaN or an infinity, like `/`, and special cases follow IEEE 754 |
+| `to_f64(n)`, `to_i64(x)` | The same number in the other type; `NEXA-RANGE-0001` if that type cannot hold it |
+| `is_nan(x)` | Whether `x` is NaN |
+| `transpose(m)` | The matrix with rows and columns exchanged |
+| `least_squares(x, y)` | `Some` of the coefficients `b` that bring `multiply(x, b)` closest to the array `y`, or `None` if the columns of `x` depend on each other to working precision or outnumber its rows |
+| `inverse(m)` | `Some` of the inverse of a square matrix, or `None` if there is none to working precision |
+
+- All but the last four also work on each number of an array and, where they give an `F64`, of a matrix. What is missing stays missing. `multiply` also takes an array as its second operand and then gives an array.
+- `least_squares` and `inverse` give NaN everywhere if a number in their operands is not finite.
+- Every result is the same on every platform. `NUMERIC_FUNCTIONS.json` states the precision, the evidence, and the limits of each function (NUM-004).
+- Each number counts toward `max_loop_iterations`. `least_squares` and `inverse` count twice the rows, times the columns, times the columns of both operands.
+
 ## 4. Effects and optimizer boundary
 MVP programs are treated as pure except for interpreter-level output in the CLI harness. Observable effects (`IO`, `State`, `Random`, `Device`, `Async`, `Unsafe`, `Foreign`) are introduced only in their assigned later milestone. An optimizer may not reorder observable effects. A pure MVP function has an empty effect set by definition.
 

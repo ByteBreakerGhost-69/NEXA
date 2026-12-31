@@ -30,5 +30,8 @@ Error statements distinguish mathematically proven bounds, conservative analytic
 ## 7. Parallel numerical behavior
 Parallel summation/reduction order can change results. Provide reproducible reduction algorithms where feasible and disclose cost. Vendor-specific reproducibility modes are examples of scoped guarantees, not universal language guarantees. Intel oneMKL documents conditional numerical reproducibility under specified circumstances: https://www.intel.com/content/www/us/en/docs/onemkl/developer-reference-dpcpp/2025-0/numerical-reproducibility.html.
 
+## 7.1 Implemented in M4
+Only `strict` exists. Everything runs on one thread, so results have tier R1, and the arithmetic and functions use no platform library, so they also agree between platforms that follow IEEE 754. `NUMERIC_FUNCTIONS.json` is the registry of numeric functions; `tools/numeric_check.py` measures them.
+
 ## 8. Acceptance criteria
 A conformance suite covers boundary/exception cases. Numeric mode appears in IR/build manifests. Optimizer obeys mode. Cross-device output is judged under declared equality/tolerance policy. Every numeric library routine states supported precision and limitations.

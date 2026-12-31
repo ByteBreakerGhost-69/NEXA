@@ -24,6 +24,8 @@ pub(crate) enum Failure {
     Sizes((usize, usize), (usize, usize)),
     /// The position and length of a column, and the length of the first one.
     Column(usize, usize, usize),
+    /// A value outside the range of a function, and why.
+    Range(Option<usize>, String),
     Memory,
 }
 
@@ -32,6 +34,7 @@ impl Failure {
         match self {
             Failure::Overflow(_) => Failure::Overflow(Some(index)),
             Failure::DivisionByZero(_) => Failure::DivisionByZero(Some(index)),
+            Failure::Range(_, reason) => Failure::Range(Some(index), reason),
             other => other,
         }
     }
@@ -578,6 +581,8 @@ pub(crate) trait Number: Copy {
     /// The elements of an array and the array's window among them.
     fn slice(array: &Array) -> &[Self];
     fn vector(elements: &mut Elements) -> &mut Vec<Self>;
+    /// The number in a value of this type.
+    fn single(value: &Value) -> Self;
 }
 
 impl Number for i64 {
@@ -616,6 +621,13 @@ impl Number for i64 {
             _ => unreachable!("the checker requires equal types"),
         }
     }
+
+    fn single(value: &Value) -> i64 {
+        match value {
+            Value::I64(x) => *x,
+            other => unreachable!("the checker requires I64, not {other:?}"),
+        }
+    }
 }
 
 impl Number for f64 {
@@ -647,6 +659,13 @@ impl Number for f64 {
         match elements {
             Elements::F64(v) => v,
             _ => unreachable!("the checker requires equal types"),
+        }
+    }
+
+    fn single(value: &Value) -> f64 {
+        match value {
+            Value::F64(x) => *x,
+            other => unreachable!("the checker requires F64, not {other:?}"),
         }
     }
 }
@@ -736,6 +755,10 @@ impl Array {
             .charge
             .resize(bytes.ok_or(Failure::Memory)?, memory)?;
         Ok(self)
+    }
+
+    pub(crate) fn holds_i64(&self) -> bool {
+        matches!(self.buffer.elements, Elements::I64(_))
     }
 
     fn count_present(&self) -> usize {
@@ -881,6 +904,38 @@ pub(crate) fn allow_missing(value: Value, memory: &Memory) -> Result<Value> {
         array.set_mask(mask, memory)?;
     }
     Ok(Value::Array(array))
+}
+
+/// Applies a function to every number that is present.
+pub(crate) fn map<T: Number>(
+    array: Array,
+    memory: &Memory,
+    function: impl Fn(T) -> Result<T>,
+) -> Result<Value> {
+    let mask = array.mask();
+    update(array, mask, memory, |_, x| function(x))
+}
+
+/// Applies a function that changes the type of the numbers.
+pub(crate) fn convert<T: Number>(
+    array: &Array,
+    element: &Type,
+    memory: &Memory,
+    function: impl Fn(T) -> Result<Value>,
+) -> Result<Value> {
+    let mask = array.mask();
+    let charge = memory.reserve(element, array.length)?;
+    let mut buffer = Buffer::with_capacity(element, array.length, charge);
+    let zero = buffer.elements.zero();
+    for (i, x) in T::slice(array).iter().enumerate() {
+        let value = match mask.as_ref().is_none_or(|m| m.get(i)) {
+            true => function(*x).map_err(|f| f.at(i))?,
+            false => zero.clone(),
+        };
+        buffer.elements.push(value);
+    }
+    buffer.present = mask;
+    Ok(Value::Array(Filling(buffer).finish()))
 }
 
 pub(crate) fn negate(array: Array, memory: &Memory) -> Result<Value> {

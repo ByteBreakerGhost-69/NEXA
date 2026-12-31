@@ -51,6 +51,18 @@ impl Composite {
     }
 }
 
+impl From<i64> for Value {
+    fn from(value: i64) -> Value {
+        Value::I64(value)
+    }
+}
+
+impl From<f64> for Value {
+    fn from(value: f64) -> Value {
+        Value::F64(value)
+    }
+}
+
 /// Values are equal when all their parts are. NaN equals nothing, not even itself.
 impl PartialEq for Value {
     fn eq(&self, other: &Value) -> bool {

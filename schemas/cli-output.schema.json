@@ -1,12 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nexa.invalid/schemas/cli-output-0.1.schema.json",
+  "$id": "https://nexa.invalid/schemas/cli-output-0.2.schema.json",
   "title": "NEXA command output, one object per file",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "schema_versions",
     "grammar_version",
+    "numeric_mode",
     "compiler_version",
     "file",
     "status"
@@ -86,6 +87,10 @@
       "items": {
         "type": "object"
       }
+    },
+    "numeric_mode": {
+      "description": "The mode in which the program is checked and run (PRD 13).",
+      "const": "strict"
     }
   },
   "allOf": [

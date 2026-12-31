@@ -115,5 +115,12 @@ See the due dates in `ADR/README.md`.
 - `value_oracle.rs`: random programs with records, enums, `Option`, `Result`, `match`, `?`, and gaps, compared with a second evaluator. The parser tests now generate all syntax of grammar v0.2.
 - Fixed: the length of an array in one branch of an `if` or `match`, or in one operand, was required of its neighbor. Correct programs could end with `NEXA-SHAPE-0001`. A longer random run found it.
 
+## Added in M4
+- ADR-013: least squares by Householder QR, written for NEXA, after a comparison with LAPACK and exact solutions in `spikes/m4.0-least-squares/`.
+- `abs`, `round`, `floor`, `ceiling`, `sqrt`, `exp`, `log`, `power`, `to_i64`, `is_nan`, `transpose`, `least_squares`, and `inverse` (PRD 03 section 3.8). `to_f64` works on arrays, and `multiply` takes an array as its second operand.
+- `NUMERIC_FUNCTIONS.json` with its schema, and `tools/numeric_check.py`, which compares the functions with exact arithmetic (NUM-004).
+- The numeric mode in the typed program and in command output (NUM-002, IR-003). Schemas: `hir` 0.6 and `cli-output` 0.2.
+- Five Preview 1 vectors.
+
 ## Known issues not addressed
 `schemas/ir-envelope.schema.json` still lists HIR as a level, but cannot hold literal values or symbols. HIR uses its own schema; the envelope is to be revised for MIR in M6. M8 has no catalog requirements; some PRD-local priorities differ from PRD 36; PRD 29 uses `NEXA-TYPE-0012` for a currency error; `NUM-006` is scheduled at M12.

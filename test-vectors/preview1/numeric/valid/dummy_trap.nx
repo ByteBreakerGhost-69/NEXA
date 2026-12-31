@@ -1,0 +1,7 @@
+module preview.dummy_trap;
+
+// A constant and one dummy too many: no unique solution.
+fn main() -> Bool {
+  let x = Matrix(columns = [[1.0, 1.0, 1.0], [1.0, 0.0, 1.0], [0.0, 1.0, 0.0]]);
+  least_squares(x, [1.0, 2.0, 3.0]) == None
+}

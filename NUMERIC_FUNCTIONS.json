@@ -1,0 +1,233 @@
+{
+  "registry_version": "0.1",
+  "numeric_mode": "strict",
+  "functions": [
+    {
+      "name": "abs",
+      "summary": "The size of a number",
+      "precision": {
+        "class": "exact"
+      },
+      "evidence": [
+        "compiler/tests/numeric.rs"
+      ],
+      "limitations": [
+        "The smallest I64 has no positive counterpart: NEXA-ARITH-0001."
+      ],
+      "determinism": "Same result on every platform that follows IEEE 754"
+    },
+    {
+      "name": "round",
+      "summary": "The nearest whole number; a tie goes to the even one",
+      "precision": {
+        "class": "exact"
+      },
+      "evidence": [
+        "compiler/tests/numeric.rs"
+      ],
+      "limitations": [
+        "The result stays an F64."
+      ],
+      "determinism": "Same result on every platform that follows IEEE 754"
+    },
+    {
+      "name": "floor",
+      "summary": "The largest whole number that is not greater",
+      "precision": {
+        "class": "exact"
+      },
+      "evidence": [
+        "compiler/tests/numeric.rs"
+      ],
+      "limitations": [
+        "The result stays an F64."
+      ],
+      "determinism": "Same result on every platform that follows IEEE 754"
+    },
+    {
+      "name": "ceiling",
+      "summary": "The smallest whole number that is not less",
+      "precision": {
+        "class": "exact"
+      },
+      "evidence": [
+        "compiler/tests/numeric.rs"
+      ],
+      "limitations": [
+        "The result stays an F64."
+      ],
+      "determinism": "Same result on every platform that follows IEEE 754"
+    },
+    {
+      "name": "to_f64",
+      "summary": "An I64 as F64",
+      "precision": {
+        "class": "exact"
+      },
+      "evidence": [
+        "compiler/tests/numeric.rs"
+      ],
+      "limitations": [
+        "A number that F64 cannot hold is NEXA-RANGE-0001."
+      ],
+      "determinism": "Same result on every platform that follows IEEE 754"
+    },
+    {
+      "name": "to_i64",
+      "summary": "A whole F64 as I64",
+      "precision": {
+        "class": "exact"
+      },
+      "evidence": [
+        "compiler/tests/numeric.rs"
+      ],
+      "limitations": [
+        "Any other number is NEXA-RANGE-0001; round first."
+      ],
+      "determinism": "Same result on every platform that follows IEEE 754"
+    },
+    {
+      "name": "sqrt",
+      "summary": "The square root",
+      "precision": {
+        "class": "correctly_rounded"
+      },
+      "evidence": [
+        "IEEE 754 requires it of the processor",
+        "tools/numeric_check.py"
+      ],
+      "limitations": [
+        "NaN below zero."
+      ],
+      "determinism": "Same result on every platform that follows IEEE 754"
+    },
+    {
+      "name": "exp",
+      "summary": "e to the power of x",
+      "precision": {
+        "class": "tested",
+        "max_ulp": 0.501
+      },
+      "evidence": [
+        "tools/numeric_check.py"
+      ],
+      "limitations": [
+        "Results below 2.3e-308 can be off by 1 unit in the last place.",
+        "Takes about a microsecond."
+      ],
+      "determinism": "Same result on every platform that follows IEEE 754"
+    },
+    {
+      "name": "log",
+      "summary": "The natural logarithm",
+      "precision": {
+        "class": "tested",
+        "max_ulp": 0.501
+      },
+      "evidence": [
+        "tools/numeric_check.py"
+      ],
+      "limitations": [
+        "NaN below zero and minus infinity at zero.",
+        "Takes about a microsecond."
+      ],
+      "determinism": "Same result on every platform that follows IEEE 754"
+    },
+    {
+      "name": "power",
+      "summary": "x to the power y",
+      "precision": {
+        "class": "tested",
+        "max_ulp": 0.501
+      },
+      "evidence": [
+        "tools/numeric_check.py"
+      ],
+      "limitations": [
+        "Special cases follow IEEE 754 pow.",
+        "Results below 2.3e-308 can be off by 1 unit in the last place."
+      ],
+      "determinism": "Same result on every platform that follows IEEE 754"
+    },
+    {
+      "name": "sum",
+      "summary": "The sum in index order",
+      "precision": {
+        "class": "no_bound"
+      },
+      "evidence": [
+        "compiler/tests/arrays.rs"
+      ],
+      "limitations": [
+        "Each addition rounds. Large terms that cancel can lose every digit.",
+        "An I64 sum is exact or NEXA-ARITH-0001."
+      ],
+      "determinism": "Same result on every platform that follows IEEE 754"
+    },
+    {
+      "name": "multiply",
+      "summary": "The matrix product, or a matrix times an array",
+      "precision": {
+        "class": "no_bound"
+      },
+      "evidence": [
+        "compiler/tests/shapes.rs",
+        "compiler/tests/numeric.rs"
+      ],
+      "limitations": [
+        "Each value adds its products in order and rounds each time.",
+        "Slow on large matrices: no blocking and one thread."
+      ],
+      "determinism": "Same result on every platform that follows IEEE 754"
+    },
+    {
+      "name": "least_squares",
+      "summary": "The coefficients b that bring X b closest to y",
+      "precision": {
+        "class": "tested",
+        "min_digits": "See tools/numeric_check.py: at least 10 correct digits for well-conditioned problems and Longley's data"
+      },
+      "evidence": [
+        "spikes/m4.0-least-squares/REPORT.md",
+        "tools/numeric_check.py"
+      ],
+      "limitations": [
+        "Digits are lost as the columns come closer to depending on each other.",
+        "None if they depend on each other to working precision, or if there are more columns than rows.",
+        "NaN for every coefficient if any number is not finite."
+      ],
+      "determinism": "Same result on every platform that follows IEEE 754"
+    },
+    {
+      "name": "inverse",
+      "summary": "The inverse of a square matrix",
+      "precision": {
+        "class": "tested",
+        "min_digits": "As for least_squares"
+      },
+      "evidence": [
+        "compiler/tests/numeric.rs",
+        "tools/numeric_check.py"
+      ],
+      "limitations": [
+        "None if the matrix has no inverse, to working precision.",
+        "To solve equations, least_squares is more accurate and faster."
+      ],
+      "determinism": "Same result on every platform that follows IEEE 754"
+    },
+    {
+      "name": "convert",
+      "summary": "An amount in another currency",
+      "precision": {
+        "class": "no_bound"
+      },
+      "evidence": [
+        "compiler/tests/domain.rs"
+      ],
+      "limitations": [
+        "The factor to / from is rounded, and then the product. Amounts are not exact to the cent."
+      ],
+      "determinism": "Same result on every platform that follows IEEE 754"
+    }
+  ]
+}

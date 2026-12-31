@@ -1,0 +1,7 @@
+module preview.log_of_unit;
+
+unit Meter;
+
+fn main() -> F64 {
+  log(Meter(2.0))
+}

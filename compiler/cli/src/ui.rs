@@ -420,6 +420,19 @@ impl Ui {
             "row_count",
             "column_count",
             "multiply",
+            "abs",
+            "sqrt",
+            "exp",
+            "log",
+            "power",
+            "floor",
+            "ceiling",
+            "round",
+            "to_i64",
+            "is_nan",
+            "transpose",
+            "least_squares",
+            "inverse",
         ];
         let names = self.session.names().chain(WORDS.iter().copied());
         let fitting: Vec<_> = names.filter(|n| n.starts_with(&typed)).collect();

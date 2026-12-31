@@ -1,0 +1,5 @@
+module preview.compound;
+
+fn main() -> F64 {
+  1000.0 * power(1.05, 10.0)
+}

@@ -90,7 +90,7 @@ Units, currencies, dates, and probabilities, M3 slice 4:
 - `+`, `-`, `%`, and comparisons need the same unit on both sides; otherwise `NEXA-TYPE-0003`. `*` and `/` combine units, and a unit that cancels out leaves a plain number.
 - An amount can be multiplied or divided by a plain number, and two amounts of one currency divide to a plain number. Anything else that mixes currencies, or an amount with a plain number or a unit, is `NEXA-TYPE-0004`.
 - `ExchangeRate<A, B>` needs two different currencies. Its parts `from`, `to`, `date`, and `source` can be read but not changed. `convert` accepts amounts of `A` only and gives `B`.
-- `Probability` and `Date` have no arithmetic. `to_f64` also takes a `Probability`, and an `I64` quantity, which keeps its unit.
+- `Probability` and `Date` have no arithmetic. `to_f64` also takes a `Probability`.
 - NEXA knows no relation between units, such as 1000 meters in a kilometer. A program states it as a factor.
 
 Sizes and matrices, M3 slice 5:
@@ -99,6 +99,10 @@ Sizes and matrices, M3 slice 5:
 - Two sizes that are both known and differ are `NEXA-SHAPE-0001`. A value with a known size can stand where the type states none. A value with an unknown size can stand where the type states one, and is checked when the program runs. That does not apply to arrays inside other values, which are `NEXA-TYPE-0001`.
 - `==` and `!=` accept arrays and matrices of different sizes, which are not equal.
 - `*` and `/` between two matrices are `NEXA-TYPE-0001`, and the message names `multiply`. So is arithmetic between a matrix and an array.
+
+Numeric functions, M4:
+- `sqrt`, `exp`, `log`, and `power` take numbers without a unit. `abs`, `round`, `floor`, and `ceiling` keep the unit or currency. `to_f64` and `to_i64` keep a unit; `to_i64` does not take amounts of money. The exponent of `power` is a single `F64`.
+- `transpose`, `least_squares`, and `inverse` take matrices. Known sizes are compared by the checker as in slice 5.
 
 The definitions of all types are resolved first, then all function signatures, and then the function bodies in source order.
 

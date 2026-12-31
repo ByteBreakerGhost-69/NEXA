@@ -1,12 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nexa.invalid/schemas/hir-0.5.schema.json",
+  "$id": "https://nexa.invalid/schemas/hir-0.6.schema.json",
   "title": "NEXA HIR, typed and resolved program",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "level",
     "module",
+    "numeric_mode",
     "types",
     "functions"
   ],
@@ -29,6 +30,10 @@
       "items": {
         "$ref": "#/$defs/definition"
       }
+    },
+    "numeric_mode": {
+      "description": "Changes to arithmetic that later stages may make (PRD 13). strict allows none.",
+      "const": "strict"
     }
   },
   "$defs": {

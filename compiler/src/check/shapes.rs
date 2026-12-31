@@ -72,7 +72,7 @@ impl Numeric {
 }
 
 impl<'a> Checker<'a> {
-    fn matrix_operand(
+    pub(super) fn matrix_operand(
         &mut self,
         e: &'a ast::Expr,
     ) -> Result<(Box<Expr>, Option<u64>, Option<u64>)> {
@@ -157,7 +157,16 @@ impl<'a> Checker<'a> {
                 (sized(&Type::array(Type::F64), rows), Some(column))
             }
             Builtin::Multiply => {
-                let (second, other, columns) = self.matrix_operand(&arguments[1])?;
+                let second = self.expression(&arguments[1], None)?;
+                let (other, columns) = match &second.ty {
+                    Type::Matrix(rows, columns) => (*rows, Some(*columns)),
+                    // An array stands for a matrix with one column.
+                    Type::Array(element, length) if **element == Type::F64 => (*length, None),
+                    found => {
+                        let expected = "a matrix or an array of F64";
+                        return Err(mismatch(expected, found, second.node.span));
+                    }
+                };
                 if let (Some(a), Some(b)) = (inner, other)
                     && a != b
                 {
@@ -167,7 +176,11 @@ impl<'a> Checker<'a> {
                     let at = second.node.span;
                     return Err(type_error(Code::ShapeMismatch, message, at));
                 }
-                (Type::Matrix(rows, columns), Some(second))
+                let ty = match columns {
+                    Some(columns) => Type::Matrix(rows, columns),
+                    None => sized(&Type::array(Type::F64), rows),
+                };
+                (ty, Some(second))
             }
             _ => (Type::I64, None),
         };

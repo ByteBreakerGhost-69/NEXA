@@ -534,6 +534,56 @@
       "evidence_kind": "EXECUTION_TESTED"
     },
     {
+      "vector_id": "P1-NUM-VALID-001",
+      "input": "test-vectors/preview1/numeric/valid/trend.nx",
+      "expected": "test-vectors/expected/P1-NUM-VALID-001.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-NUM-VALID-002",
+      "input": "test-vectors/preview1/numeric/valid/compound.nx",
+      "expected": "test-vectors/expected/P1-NUM-VALID-002.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-NUM-VALID-003",
+      "input": "test-vectors/preview1/numeric/valid/dummy_trap.nx",
+      "expected": "test-vectors/expected/P1-NUM-VALID-003.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "ACCEPT",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-NUM-INVALID-001",
+      "input": "test-vectors/preview1/numeric/invalid/to_i64.nx",
+      "expected": "test-vectors/expected/P1-NUM-INVALID-001.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "execution",
+      "grammar_version": "0.2",
+      "expected_result": "RUNTIME_ERROR",
+      "evidence_kind": "EXECUTION_TESTED"
+    },
+    {
+      "vector_id": "P1-NUM-INVALID-002",
+      "input": "test-vectors/preview1/numeric/invalid/log_of_unit.nx",
+      "expected": "test-vectors/expected/P1-NUM-INVALID-002.expected.json",
+      "tier": "PREVIEW_1",
+      "category": "type_check",
+      "grammar_version": "0.2",
+      "expected_result": "REJECT",
+      "evidence_kind": "PARSE_TESTED"
+    },
+    {
       "vector_id": "SCHEMA-INTENT-INVALID-001",
       "input": "test-vectors/schema-invalid/intent_missing_approval_dependencies.intent.json",
       "expected": "test-vectors/expected/SCHEMA-INTENT-INVALID-001.expected.json",

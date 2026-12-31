@@ -136,7 +136,7 @@ SUFFIX_TO_SCHEMA = {
 
 
 def main():
-    names = [*SUFFIX_TO_SCHEMA.values(), "ast", "hir", "value", "cli-output"]
+    names = [*SUFFIX_TO_SCHEMA.values(), "ast", "hir", "value", "cli-output", "numeric-functions"]
     schemas = {name: load(f"schemas/{name}.schema.json") for name in names}
     failures = checked = 0
 
@@ -158,11 +158,12 @@ def main():
     ]
     for path, valid in fixtures:
         check(path, load(path), SUFFIX_TO_SCHEMA[path.suffixes[-2][1:]], valid)
+    check("NUMERIC_FUNCTIONS.json", load("NUMERIC_FUNCTIONS.json"), "numeric-functions", True)
     print(f"{checked} schema fixtures checked")
 
     if len(sys.argv) > 1:
         counts = {"ast": 0, "hir": 0, "result": 0, "diagnostics": 0}
-        for path in sorted([*vectors.glob("mvp/**/*.nx"), *vectors.glob("preview1/arrays/**/*.nx"), *vectors.glob("preview1/shapes/**/*.nx"), *vectors.glob("preview1/domain/**/*.nx"), *vectors.glob("preview1/types/**/*.nx"), *vectors.glob("preview1/missing/**/*.nx"), *vectors.glob("preview1/cases/**/*.nx")]):
+        for path in sorted([*vectors.glob("mvp/**/*.nx"), *vectors.glob("preview1/arrays/**/*.nx"), *vectors.glob("preview1/numeric/**/*.nx"), *vectors.glob("preview1/shapes/**/*.nx"), *vectors.glob("preview1/domain/**/*.nx"), *vectors.glob("preview1/types/**/*.nx"), *vectors.glob("preview1/missing/**/*.nx"), *vectors.glob("preview1/cases/**/*.nx")]):
             for command, result in (("parse", "ast"), ("check", "hir"), ("run", "result")):
                 arguments = [Path(sys.argv[1]).resolve(), command, "--json", path.as_posix()]
                 output = json.loads(subprocess.run(arguments, capture_output=True).stdout)

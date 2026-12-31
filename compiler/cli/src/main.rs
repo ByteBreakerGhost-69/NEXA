@@ -52,7 +52,7 @@ const FILE_ERROR: u8 = 5;
 const INTERNAL: u8 = 70;
 
 /// Version of `schemas/cli-output.schema.json` that `--json` follows.
-const OUTPUT_SCHEMA_VERSION: &str = "0.1";
+const OUTPUT_SCHEMA_VERSION: &str = "0.2";
 
 #[derive(Clone, Copy, PartialEq)]
 enum Command {
@@ -284,11 +284,12 @@ fn envelope(file: &str, status: &str, name: &str, body: &str) -> String {
     format!(
         "{{\"schema_versions\":{{\"cli-output\":\"{OUTPUT_SCHEMA_VERSION}\",\"ast\":\"{}\",\
          \"diagnostic\":\"{}\",\"hir\":\"{}\",\"value\":\"{VALUE_SCHEMA_VERSION}\"}},\
-         \"grammar_version\":\"{GRAMMAR_VERSION}\",\"compiler_version\":\"{PARSER_VERSION}\",\
+         \"grammar_version\":\"{GRAMMAR_VERSION}\",\"numeric_mode\":\"{}\",\"compiler_version\":\"{PARSER_VERSION}\",\
          \"file\":{quoted},\"status\":\"{status}\",\"{name}\":{body}}}\n",
         ast::SCHEMA_VERSION,
         diagnostic::SCHEMA_VERSION,
         hir::SCHEMA_VERSION,
+        hir::NumericMode::Strict.as_str(),
     )
 }
 

@@ -1,0 +1,20 @@
+module preview.trend;
+
+// The yearly growth rate of a series that grows evenly.
+fn growth(level: Array<F64>) -> Option<F64> {
+  let n = length(level);
+  var time: Array<F64> = [];
+  for t in 0..n {
+    time = push(time, to_f64(t));
+  }
+  let x = Matrix(columns = [repeat(1.0, n), time]);
+  let b = least_squares(x, log(level))?;
+  Some(exp(b[1]) - 1.0)
+}
+
+fn main() -> F64 {
+  match growth([100.0, 110.0, 121.0, 133.1]) {
+    Some(rate) => round(rate * 1000000.0) / 1000000.0,
+    None => 0.0,
+  }
+}

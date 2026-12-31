@@ -1,0 +1,15 @@
+NumPy 2.5.2, SciPy 1.18.1
+Correct digits of the worst coefficient
+problem          condition        normal   householder  LAPACK gelsy  LAPACK gelsd
+random_2           1.1e+00          15.3          14.6          15.8          15.4
+random_5           1.4e+00          15.1          15.4          15.4          15.2
+random_10          1.7e+00          15.0          15.0          15.2          14.7
+longley            4.9e+09           7.2          11.1          11.1          10.9
+polynomial_3       1.2e+04          11.7          12.1          11.6          12.4
+polynomial_5       6.4e+06           6.3           9.1           9.7           9.4
+polynomial_8       1.3e+11           0.0           5.1           5.3           4.9
+polynomial_10      1.3e+14           0.0           3.2           3.3           2.2
+mixed_scales           inf          15.6          15.3      singular      singular
+collinear_1e-05    2.3e+05           5.3          10.3          12.7          11.0
+collinear_1e-09    2.2e+09           0.0           6.4           5.7           5.7
+dummy_trap         5.8e+15      singular      singular      singular      singular

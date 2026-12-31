@@ -29,6 +29,7 @@ COMMANDS = [
     ("test", "compiler", ["cargo", "test", *CARGO, "--workspace", "--no-fail-fast"]),
     ("build", "compiler", ["cargo", "build", *CARGO, "--workspace"]),
     ("schemas", ".", [sys.executable, "-X", "utf8", "tools/schema_check.py", str(PROGRAM)]),
+    ("numeric", ".", [sys.executable, "-X", "utf8", "tools/numeric_check.py", str(PROGRAM)]),
     ("terminal", ".", [sys.executable, "-X", "utf8", "tools/terminal_check.py", str(PROGRAM)]),
 ]
 

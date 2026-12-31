@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nexa.invalid/schemas/numeric-functions-0.1.schema.json",
+  "title": "NEXA numeric function registry",
+  "description": "What each numeric function promises, and the evidence for it (NUM-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "registry_version",
+    "numeric_mode",
+    "functions"
+  ],
+  "properties": {
+    "registry_version": {
+      "const": "0.1"
+    },
+    "numeric_mode": {
+      "const": "strict"
+    },
+    "functions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "summary",
+          "precision",
+          "evidence",
+          "limitations",
+          "determinism"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "precision": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "class"
+                ],
+                "properties": {
+                  "class": {
+                    "enum": [
+                      "exact",
+                      "correctly_rounded",
+                      "no_bound"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "class",
+                  "max_ulp"
+                ],
+                "properties": {
+                  "class": {
+                    "const": "tested"
+                  },
+                  "max_ulp": {
+                    "description": "Largest error in units in the last place that the evidence allows.",
+                    "type": "number",
+                    "minimum": 0.5
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "class",
+                  "min_digits"
+                ],
+                "properties": {
+                  "class": {
+                    "const": "tested"
+                  },
+                  "min_digits": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "determinism": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
